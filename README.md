@@ -61,11 +61,13 @@ python -m pytest
 
 ### 4. Run a script
 
-With the environment active, run scripts from the repository root so that `analysis`, `setup_tool` and `shared` can be imported:
+With the environment active, run scripts as modules from the repository root so that `analysis`, `setup_tool` and `shared` can be imported (for `analysis/<script>.py`):
 
 ```
-python analysis/<script>.py --help
+python -m analysis.<script> --help
 ```
+
+Do not run `python analysis/<script>.py`: Python then looks for imports in `analysis/` instead of the repository root, and `import shared` fails.
 
 Keep videos and model files (`.onnx`) outside the repository. `.gitignore` blocks them, and camera footage must never be committed.
 
