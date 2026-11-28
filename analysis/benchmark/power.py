@@ -14,6 +14,13 @@ from typing import Sequence
 CPU_COLUMN = "CPU Package Power [W]"
 GPU_COLUMN = "GPU Power [W]"
 
+# HWiNFO translates sensor names into its interface language; the log keeps the column
+# under the translated name. Readings are always reported under the English name.
+COLUMN_NAMES = {
+    CPU_COLUMN: (CPU_COLUMN, "CPU Tüm Güç Tüketimi [W]"),
+    GPU_COLUMN: (GPU_COLUMN, "GPU Güç Tüketimi [W]"),
+}
+
 _DATE_FORMATS = ("%d.%m.%Y", "%Y-%m-%d")
 _TIME_FORMATS = ("%H:%M:%S.%f", "%H:%M:%S")
 
@@ -33,17 +40,28 @@ def _parse(text: str, formats: Sequence[str]) -> datetime:
     raise ValueError(text)
 
 
+def _read_rows(path: Path) -> list[list[str]]:
+    """Recent HWiNFO versions write UTF-8 with a BOM; older ones write a legacy code page."""
+    for encoding in ("utf-8-sig", "latin-1"):
+        try:
+            with open(path, newline="", encoding=encoding) as f:
+                return list(csv.reader(f))
+        except UnicodeDecodeError:
+            continue
+    raise AssertionError("latin-1 decodes any byte")
+
+
 def read_hwinfo_log(path: Path, columns: Sequence[str] = (CPU_COLUMN, GPU_COLUMN)) -> list[PowerSample]:
     """Read the requested columns. Rows that do not parse (HWiNFO repeats the header
     at the end of the file) and non-numeric cells are skipped."""
-    with open(path, newline="", encoding="latin-1") as f:
-        rows = list(csv.reader(f))
+    rows = _read_rows(path)
     header = [h.strip() for h in rows[0]]
     wanted = {}
     for name in ("Date", "Time", *columns):
-        if name not in header:
+        found = [n for n in COLUMN_NAMES.get(name, (name,)) if n in header]
+        if not found:
             raise ValueError(f"column not found in HWiNFO log: {name}")
-        wanted[name] = header.index(name)
+        wanted[name] = header.index(found[0])
 
     samples: list[PowerSample] = []
     for row in rows[1:]:

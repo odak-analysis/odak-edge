@@ -63,6 +63,23 @@ def test_mean_power_rejects_window_not_covered_by_log():
                    CPU_COLUMN)
 
 
+def test_reads_utf8_log_with_turkish_column_names(tmp_path):
+    # HWiNFO in Turkish writes UTF-8 with a BOM, translates the sensor names and drops
+    # leading zeros from hours and seconds.
+    p = tmp_path / "log.csv"
+    p.write_text('Date,Time,"CPU Tüm Güç Tüketimi [W]","GPU Güç Tüketimi [W]",\n'
+                 '29.11.2026,2:31:3.009,7.080,9.706,\n', encoding="utf-8-sig")
+    [s] = read_hwinfo_log(p)
+    assert s.at == datetime(2026, 11, 29, 2, 31, 3, 9000)
+    assert s.watts == {CPU_COLUMN: 7.080, GPU_COLUMN: 9.706}
+
+
 def test_sample_log_file_parses():
+    # First rows of a real log from the reference laptop (HWiNFO in Turkish, 2 s polling).
     got = read_hwinfo_log(Path(__file__).parent / "data" / "hwinfo_sample.csv")
-    assert len(got) == 3 and all(v > 0 for s in got for v in s.watts.values())
+    assert [s.at for s in got] == [datetime(2026, 11, 29, 2, 30, 20, 909000),
+                                   datetime(2026, 11, 29, 2, 30, 22, 925000),
+                                   datetime(2026, 11, 29, 2, 30, 24, 916000)]
+    assert [s.watts for s in got] == [{CPU_COLUMN: 7.080, GPU_COLUMN: 0.0},
+                                      {CPU_COLUMN: 9.710, GPU_COLUMN: 9.706},
+                                      {CPU_COLUMN: 14.733, GPU_COLUMN: 0.0}]
