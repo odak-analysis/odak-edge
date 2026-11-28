@@ -10,6 +10,9 @@ from datetime import datetime
 from functools import partial
 from pathlib import Path
 
+import onnxruntime as ort
+
+from ..pipeline import RUNTIMES
 from .clip import check_intervals, open_segment, read_clip_info
 from .pipeline import load_pipeline
 from .power import read_hwinfo_log
@@ -33,7 +36,7 @@ def _run(args: argparse.Namespace) -> int:
     intervals = [tuple(s) for s in args.segment] if args.segment else [(0.0, None)]
     check_intervals(info, intervals)  # fail on a bad segment before the pipeline is loaded
 
-    pipeline = load_pipeline(Path(args.config))
+    pipeline = load_pipeline(Path(args.config), args.runtime, info.width, info.height)
     try:
         m = measure([partial(open_segment, clip, start, end) for start, end in intervals],
                     pipeline.process, min_seconds=args.min_minutes * 60)
@@ -46,7 +49,8 @@ def _run(args: argparse.Namespace) -> int:
             "segment_s": [list(s) for s in args.segment] if args.segment else None,
             "crowd_level": args.crowd,
             "processed_size": list(pipeline.info.processed_size), "models": list(pipeline.info.models),
-            "runtime": pipeline.info.runtime, "stages_measured": list(STAGES_MEASURED),
+            "runtime_requested": args.runtime, "runtime": pipeline.info.runtime,
+            "onnxruntime": ort.__version__, "stages_measured": list(STAGES_MEASURED),
             "stages_not_measured": list(STAGES_NOT_MEASURED),
             "warmup_frames": WARMUP_FRAMES, "frames_measured": len(m.frame_seconds) - WARMUP_FRAMES,
             "measured_seconds": round(sum(m.frame_seconds), 2), "passes": m.passes,
@@ -97,6 +101,8 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--segment", nargs=2, type=float, metavar=("START", "END"), action="append",
                      help="interval of the clip in seconds; repeat it to read several intervals in order")
     run.add_argument("--min-minutes", type=float, default=10.0)
+    run.add_argument("--runtime", choices=RUNTIMES, default="cpu",
+                     help="run the detector on the cpu (default) or on the gpu")
     common(run)
     run.set_defaults(func=_run)
 
@@ -116,6 +122,6 @@ def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
         return args.func(args)
-    except (ValueError, FileNotFoundError) as e:
+    except (ValueError, FileNotFoundError, RuntimeError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2

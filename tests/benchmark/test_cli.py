@@ -12,9 +12,13 @@ class FakePipeline:
     def __init__(self):
         self.closed = False
         self.frames = 0
+        self.loaded_with = None
+        self.interrupt_at = None
 
     def process(self, frame):
         self.frames += 1
+        if self.frames == self.interrupt_at:
+            raise KeyboardInterrupt
 
     def close(self):
         self.closed = True
@@ -23,7 +27,11 @@ class FakePipeline:
 @pytest.fixture
 def fake_pipeline(monkeypatch):
     p = FakePipeline()
-    monkeypatch.setattr(cli, "load_pipeline", lambda config: p)
+
+    def load(config, runtime, width, height):
+        p.loaded_with = (runtime, width, height)
+        return p
+    monkeypatch.setattr(cli, "load_pipeline", load)
     return p
 
 
@@ -46,6 +54,38 @@ def test_run_appends_one_record_with_conditions(tiny_clip, tmp_path, fake_pipeli
     assert r["clip"] == "tiny.avi" and r["issue"] == "ODK-45"
     assert r["o5"] and r["median_fps"] > 0 and r["avg_power_w"] is None
     assert fake_pipeline.closed and fake_pipeline.frames == 50
+
+
+def test_runtime_defaults_to_cpu_and_is_recorded(tiny_clip, tmp_path, fake_pipeline):
+    out = tmp_path / "s.jsonl"
+    assert main(run_args(tiny_clip, out)) == 0
+    [r] = read_records(out)
+    assert fake_pipeline.loaded_with == ("cpu", 64, 48)
+    assert r["runtime_requested"] == "cpu" and r["onnxruntime"]
+
+
+def test_gpu_runtime_is_passed_to_the_pipeline(tiny_clip, tmp_path, fake_pipeline):
+    out = tmp_path / "s.jsonl"
+    main(run_args(tiny_clip, out, "--runtime", "gpu"))
+    assert fake_pipeline.loaded_with[0] == "gpu"
+    assert read_records(out)[0]["runtime_requested"] == "gpu"
+
+
+def test_gpu_unavailable_fails_without_a_record(tiny_clip, tmp_path, monkeypatch, capsys):
+    def no_gpu(*_):
+        raise RuntimeError("GPU requested but the detector runs on CPUExecutionProvider")
+    monkeypatch.setattr(cli, "load_pipeline", no_gpu)
+    out = tmp_path / "s.jsonl"
+    assert main(run_args(tiny_clip, out, "--runtime", "gpu")) == 2
+    assert not out.exists() and "GPU requested" in capsys.readouterr().err
+
+
+def test_interrupted_run_writes_no_record(tiny_clip, tmp_path, fake_pipeline):
+    fake_pipeline.interrupt_at = 5
+    out = tmp_path / "s.jsonl"
+    with pytest.raises(KeyboardInterrupt):
+        main(run_args(tiny_clip, out))
+    assert not out.exists() and fake_pipeline.closed
 
 
 def test_run_with_segment_records_it(tiny_clip, tmp_path, fake_pipeline):
@@ -88,7 +128,7 @@ def test_run_too_short_for_warmup_fails_without_a_record(tiny_clip, tmp_path, fa
 
 
 def test_run_missing_clip_fails_before_loading_the_pipeline(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(cli, "load_pipeline", lambda config: pytest.fail("pipeline loaded"))
+    monkeypatch.setattr(cli, "load_pipeline", lambda *a: pytest.fail("pipeline loaded"))
     assert main(run_args(tmp_path / "nope.mp4", tmp_path / "s.jsonl")) == 2
     assert "nope.mp4" in capsys.readouterr().err
 
