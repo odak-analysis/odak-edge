@@ -7,9 +7,10 @@ import subprocess
 import sys
 import time
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 
-from .clip import read_clip_info, segment_frames
+from .clip import check_intervals, open_segment, read_clip_info
 from .pipeline import load_pipeline
 from .power import read_hwinfo_log
 from .results import STAGES_MEASURED, STAGES_NOT_MEASURED, append_record, fill_power
@@ -29,19 +30,20 @@ def _git_commit() -> str:
 def _run(args: argparse.Namespace) -> int:
     clip = Path(args.clip)
     info = read_clip_info(clip)
-    segment = tuple(args.segment) if args.segment else ()
-    segment_frames(clip, *segment)  # fail on a bad segment before the pipeline is loaded
+    intervals = [tuple(s) for s in args.segment] if args.segment else [(0.0, None)]
+    check_intervals(info, intervals)  # fail on a bad segment before the pipeline is loaded
 
     pipeline = load_pipeline(Path(args.config))
     try:
-        m = measure(lambda: segment_frames(clip, *segment), pipeline.process,
-                    min_seconds=args.min_minutes * 60)
+        m = measure([partial(open_segment, clip, start, end) for start, end in intervals],
+                    pipeline.process, min_seconds=args.min_minutes * 60)
         fps = median_fps(m.frame_seconds)
         record = {
             "kind": "run", "issue": args.issue, "git_commit": _git_commit(),
             "machine": args.machine, "os": platform.platform(), "power_plan": args.power_plan,
             "clip": clip.name, "input_type": args.input_type, "resolution": [info.width, info.height],
-            "clip_fps": info.fps, "segment_s": list(segment) if segment else None,
+            "clip_fps": info.fps,
+            "segment_s": [list(s) for s in args.segment] if args.segment else None,
             "crowd_level": args.crowd,
             "processed_size": list(pipeline.info.processed_size), "models": list(pipeline.info.models),
             "runtime": pipeline.info.runtime, "stages_measured": list(STAGES_MEASURED),
@@ -92,7 +94,8 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--clip", required=True)
     run.add_argument("--input-type", required=True, choices=["rendered", "real"])
     run.add_argument("--crowd", required=True, choices=["1-3", "8+"])
-    run.add_argument("--segment", nargs=2, type=float, metavar=("START", "END"))
+    run.add_argument("--segment", nargs=2, type=float, metavar=("START", "END"), action="append",
+                     help="interval of the clip in seconds; repeat it to read several intervals in order")
     run.add_argument("--min-minutes", type=float, default=10.0)
     common(run)
     run.set_defaults(func=_run)

@@ -51,8 +51,23 @@ def test_run_appends_one_record_with_conditions(tiny_clip, tmp_path, fake_pipeli
 def test_run_with_segment_records_it(tiny_clip, tmp_path, fake_pipeline):
     out = tmp_path / "s.jsonl"
     main(run_args(tiny_clip, out, "--segment", "0", "4"))
-    assert read_records(out)[0]["segment_s"] == [0.0, 4.0]
+    assert read_records(out)[0]["segment_s"] == [[0.0, 4.0]]
     assert fake_pipeline.frames == 40
+
+
+def test_run_with_several_segments_reads_them_all(tiny_clip, tmp_path, fake_pipeline):
+    out = tmp_path / "s.jsonl"
+    main(run_args(tiny_clip, out, "--segment", "0", "1", "--segment", "2", "5"))
+    # 40 frames: after the first 30 are discarded, frames remain for the median
+    assert fake_pipeline.frames == 40
+    assert read_records(out)[0]["segment_s"] == [[0.0, 1.0], [2.0, 5.0]]
+
+
+def test_segment_beyond_clip_fails_before_loading_the_pipeline(tiny_clip, tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "load_pipeline", lambda *a: pytest.fail("pipeline loaded"))
+    out = tmp_path / "s.jsonl"
+    assert main(run_args(tiny_clip, out, "--segment", "0", "7.99")) == 2
+    assert not out.exists() and "7.99" in capsys.readouterr().err
 
 
 def test_run_writes_nothing_but_the_results_file(tiny_clip, tmp_path, fake_pipeline, monkeypatch):
