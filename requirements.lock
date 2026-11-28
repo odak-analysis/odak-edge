@@ -1,0 +1,25 @@
+# Exact versions of every package in the odak-edge environment (Python 3.13).
+# Generated from pyproject.toml; do not edit by hand. See README.md > "Update the lock file".
+# Tested on Windows 11 and Linux (python:3.13-slim) on 28.11.2026.
+colorama==0.4.6
+contourpy==1.4.0
+cycler==0.12.1
+filterpy==2.0.0
+flatbuffers==25.12.19
+fonttools==4.69.1
+iniconfig==2.3.1
+kiwisolver==1.5.1
+matplotlib==3.11.2
+numpy==2.5.5
+onnxruntime==1.32.0
+opencv-python==4.14.0.94
+packaging==26.4
+pillow==13.0.0
+pluggy==1.7.0
+protobuf==7.36.2
+Pygments==2.21.0
+pyparsing==3.3.3
+pytest==9.2.0
+python-dateutil==4.0.0
+scipy==1.18.1
+tzdata==2026.6
