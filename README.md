@@ -74,7 +74,7 @@ Keep videos and model files (`.onnx`) outside the repository. `.gitignore` block
 ### Add or update a dependency
 
 1. Add or change the package in `pyproject.toml` with an exact version (`==`).
-2. Create a fresh environment outside the repository and regenerate the lock file (Windows example; on Linux use `python3.13` and `bin/`):
+2. Create a fresh environment outside the repository and regenerate the lock file **on Windows**. The lock then includes `colorama`, which `pytest` needs only on Windows; it also installs on Linux. A lock generated on Linux leaves `colorama` out, so it no longer lists every package installed on Windows.
 
    ```powershell
    py -3.13 -m venv ..\odak-lockenv
