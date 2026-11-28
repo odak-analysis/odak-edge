@@ -1,7 +1,10 @@
-# ODK-42 adds [video] and [model]
+[detector]
+model_path = "../../models/rtmo-s/end2end.onnx"  # relative to this file; weights are not in the repository
+frame_size = [640, 640]                          # largest image inside the model's fixed 640x640 input
+box_score = 0.5                                  # minimum person box confidence (ODK-42 default)
 
 [tracker]
-det_thresh = 0.6      # detections scoring at or below this are left out of the main matching
+det_thresh = 0.45     # below box_score, so every detected person can get a track number (OC-SORT default: 0.6)
 max_age = 30          # frames a person may go unseen before the track is dropped
 min_hits = 3          # matched frames in a row before a track number is shown (all new tracks show in the first min_hits frames)
 iou_threshold = 0.3   # minimum box overlap to match a detection to a track
