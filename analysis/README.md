@@ -48,7 +48,7 @@ The test checks the JSON output for a detected person and an empty frame. It use
 
 **Call it for every frame.** `PersonTracker.update(detections)` must be called for every frame, also when nothing was detected (pass an empty list). Otherwise missing frames are not counted and tracks live too long.
 
-**Settings.** The `[tracker]` table in `config/edge.example.toml` sets these parameters. The defaults are OC-SORT's own.
+**Settings.** The `[tracker]` table in `config/edge.example.toml` sets these parameters. The defaults in the code are OC-SORT's own. The example file differs in one value: `det_thresh = 0.45` instead of 0.6. The detector keeps people from a box score of 0.5 (`box_score` in the `[detector]` table), so with 0.6 a person scoring between 0.5 and 0.6 would be detected but never get a track number. The pipeline therefore refuses a configuration in which `det_thresh` is not below `box_score`.
 
 | Setting | Meaning |
 |---|---|
@@ -62,3 +62,22 @@ The test checks the JSON output for a detected person and an empty frame. It use
 | `use_byte` | Also match low-score detections (BYTE association). |
 
 **Debug view.** `tracking/debug_view.py` draws `#<track_id>` and a box on a copy of a frame. It never writes anything to disk.
+
+## Run detection and tracking
+
+`analysis/pipeline.py` runs the person detector of `detect_people.py` unchanged and gives its output to the tracker. `analysis/track_people.py` plays a video through this pipeline and shows the track numbers in the debug view. The console only reports how many frames were processed.
+
+The detector runs on the CPU by default. To use an NVIDIA GPU, install the GPU build of ONNX Runtime, which brings the CUDA and cuDNN libraries with it. Do not install it next to the CPU package `onnxruntime`, because both provide the same module and the CPU build also runs in the GPU package.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip uninstall -y onnxruntime
+.\.venv\Scripts\python.exe -m pip install "onnxruntime-gpu[cuda,cudnn]"
+```
+
+The model path comes from the `[detector]` table of the configuration file and is relative to that file. With the example file, the weights are expected in `models\rtmo-s\end2end.onnx` next to the repository folder.
+
+```powershell
+.\.venv\Scripts\python.exe -m analysis.track_people --config config\edge.example.toml --input "..\data\clips\scene_072_camera_0651.mp4" --runtime gpu
+```
+
+Press **Q** or **Esc** to stop. Use `--start-seconds` to start later in the video. If `--runtime gpu` is given and the detector cannot run on the GPU, the run stops with an error instead of falling back to the CPU.
