@@ -1,5 +1,5 @@
 # Exact versions of every package in the odak-edge environment (Python 3.13).
-# Generated from pyproject.toml; do not edit by hand. See README.md > "Update the lock file".
+# Generated from pyproject.toml; do not edit by hand. See README.md > "Add or update a dependency".
 # Tested on Windows 11 and Linux (python:3.13-slim) on 28.11.2026.
 colorama==0.4.6
 contourpy==1.4.0
