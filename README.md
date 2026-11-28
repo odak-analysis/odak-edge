@@ -2,22 +2,91 @@
 
 The in-store part of ODAK (Observe, Detect, Analyze, Know). It runs on a computer inside the store, reads the store's existing security cameras and turns the video into anonymous, aggregated numbers. Video never leaves the store. This repository also holds the setup tool that is used to install and configure a store.
 
-This repository currently contains the structure only. Code, dependencies and the Python version are added with the first development tasks.
-
 ## Structure
 
 ```
 odak-edge/
-├── analysis/      Analysis program: camera video in, aggregated numbers out
-├── setup_tool/    Setup tool: installs and configures the edge module for a store
-├── shared/        Code used by both the analysis program and the setup tool
-├── tests/         Tests
+├── analysis/          Analysis program: camera video in, aggregated numbers out
+├── setup_tool/        Setup tool: installs and configures the edge module for a store
+├── shared/            Code used by both the analysis program and the setup tool
+├── tests/             Tests
+├── .python-version    Python version of the project (3.13)
+├── pyproject.toml     Project settings and direct dependencies
+├── requirements.lock  Exact versions of every installed package
 ├── .gitattributes
 ├── .gitignore
 └── README.md
 ```
 
 Each folder has a short `README.md` that says what belongs in it.
+
+## Development setup
+
+The project uses **Python 3.13** (64-bit) only. Every machine installs exactly the same package versions from `requirements.lock`, so a result on one laptop can be repeated on another.
+
+### 1. Install Python 3.13
+
+- **Windows:** install Python 3.13 from [python.org](https://www.python.org/downloads/). Check with `py -3.13 --version`.
+- **Linux:** install Python 3.13 with the distribution's package manager or [pyenv](https://github.com/pyenv/pyenv). Check with `python3.13 --version`.
+
+### 2. Create the environment (once per clone)
+
+Windows (PowerShell), from the repository root:
+
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements.lock
+```
+
+If PowerShell blocks `Activate.ps1`, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once and try again.
+
+Linux, from the repository root:
+
+```bash
+python3.13 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.lock
+```
+
+### 3. Run the tests
+
+With the environment active, from the repository root:
+
+```
+python -m pytest
+```
+
+### 4. Run a script
+
+With the environment active, run scripts from the repository root so that `analysis`, `setup_tool` and `shared` can be imported:
+
+```
+python analysis/<script>.py --help
+```
+
+Keep videos and model files (`.onnx`) outside the repository. `.gitignore` blocks them, and camera footage must never be committed.
+
+### Add or update a dependency
+
+1. Add or change the package in `pyproject.toml` with an exact version (`==`).
+2. Create a fresh environment outside the repository and regenerate the lock file (Windows example; on Linux use `python3.13` and `bin/`):
+
+   ```powershell
+   py -3.13 -m venv ..\odak-lockenv
+   ..\odak-lockenv\Scripts\python -m pip install --upgrade pip
+   ..\odak-lockenv\Scripts\python -m pip install ".[dev]"
+   ..\odak-lockenv\Scripts\python -m pip freeze --exclude odak-edge > requirements.lock
+   ```
+
+3. Put the three comment lines back at the top of `requirements.lock`, run the tests, and commit `pyproject.toml` and `requirements.lock` together.
+
+### Notes
+
+- **CPU only.** The environment uses `onnxruntime` (CPU). GPU support (`onnxruntime-gpu` with CUDA and cuDNN) is added in a separate task only if the Sprint 4 measurements show that a CPU-only laptop cannot reach the minimum speed. Do not install `onnxruntime-gpu` next to `onnxruntime`: the two packages conflict.
+- **Linux without a display** (Docker, CI, a server). `opencv-python` needs system libraries for its windows and fails with `ImportError: libxcb.so.1`. On Debian or Ubuntu, install them with `apt-get install libxcb1 libgl1 libglib2.0-0`. Do not switch to `opencv-python-headless` in this repository: it cannot open windows, which the debug views and the setup tool's live preview need.
 
 ## Related repositories
 
