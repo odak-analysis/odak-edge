@@ -6,7 +6,7 @@ The records are in `sprint4-reference-laptop.jsonl`, one JSON object per line, w
 
 The machine is the reference laptop named in ODK-45: Intel Core i7-11800H, NVIDIA GeForce RTX 3050 Laptop GPU 4 GB, 16 GB RAM, Windows 11. It stayed on AC power with the Windows "Balanced" power plan and was not used during the measurements. The environment is Python 3.13.13 with the ODK-38 locked versions, except that `onnxruntime` is replaced by `onnxruntime-gpu==1.32.0` so that the detector runs on the GPU; OpenCV is 4.14.0. The detector ran on `CUDAExecutionProvider`. ONNX Runtime placed some shape operations on the CPU, as it usually does.
 
-Both clips are rendered 1920×1080, 30 FPS clips from NVIDIA PhysicalAI-SmartSpaces (see `data/SOURCES.md` from ODK-43). Each run reads one uninterrupted segment of its clip and loops over it for at least 10 minutes: `scene_072_camera_0651.mp4` from 655 s to 799 s for 1–3 people, and `scene_080_camera_0782.mp4` from 260 s to 402 s for 8+ people. Frames are resized to 640×360 before the RTMO-s pose model (`end2end.onnx`) and then passed to OC-SORT tracking.
+Both clips are rendered 1920×1080, 30 FPS clips from NVIDIA PhysicalAI-SmartSpaces (see the section "Sprint 4 test clips" in `tests/README.md`, from ODK-43). Each run reads one uninterrupted segment of its clip and loops over it for at least 10 minutes: `scene_072_camera_0651.mp4` from 655 s to 799 s for 1–3 people, and `scene_080_camera_0782.mp4` from 260 s to 402 s for 8+ people. Frames are resized to 640×360 before the RTMO-s pose model (`end2end.onnx`) and then passed to OC-SORT tracking.
 
 ## Results
 
