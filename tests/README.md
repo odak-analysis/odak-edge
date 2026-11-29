@@ -2,6 +2,8 @@
 
 Tests for the analysis program, the setup tool and the shared code.
 
+`test_environment.py` checks that the environment is set up correctly (Python version and core packages).
+
 Run all tests from the repository root, with the virtual environment active and the project installed (see Setup in the main README):
 
 ```

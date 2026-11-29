@@ -78,7 +78,7 @@ def main():
     parser.add_argument(
         "--input",
         type=Path,
-        default=workspace / "test-data" / "odk-43" / "1-3 vid.mp4",
+        default=workspace / "data" / "clips" / "scene_072_camera_0651.mp4",
         help="Path to the video to preview.",
     )
     parser.add_argument(
@@ -198,11 +198,11 @@ def main():
                 continue
             draw_detections(frame, extra, (255, 255, 0))
             draw_detections(frame, detections, (0, 255, 0))
-            cv2.imshow("Modelin buldugu kutular ve noktalar", frame)
+            cv2.imshow("Detected boxes and keypoints", frame)
             delay = 0 if args.max_frames == 1 else 1
             if cv2.waitKey(delay) & 0xFF in (ord("q"), 27):
                 break
-        print(f"{processed_frames} kare islendi", file=sys.stderr if args.json else sys.stdout)
+        print(f"{processed_frames} frames processed", file=sys.stderr if args.json else sys.stdout)
     finally:
         video.release()
         if not args.json:
