@@ -4,6 +4,14 @@ Tests for the analysis program, the setup tool and the shared code.
 
 `test_environment.py` checks that the environment is set up correctly (Python version and core packages).
 
+Run all tests from the repository root, with the virtual environment active and the project installed (see Setup in the main README):
+
+```
+pytest
+```
+
+Run one file, for example the tracker tests: `pytest tests/tracking/test_tracker.py -v`.
+
 ## Sprint 4 test clips
 
 The clips come from [NVIDIA PhysicalAI-SmartSpaces](https://huggingface.co/datasets/nvidia/PhysicalAI-SmartSpaces) (MTMC Tracking 2024), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). They are rendered retail recordings from two fixed, angled cameras. Each original MP4 is 1920 × 1080 at 30 FPS and lasts 13:19.80.

@@ -4,6 +4,17 @@ The in-store part of ODAK (Observe, Detect, Analyze, Know). It runs on a compute
 
 The first analysis stage reads a single-camera video and estimates person boxes and body keypoints. See [Run person detection](analysis/README.md) for setup and test instructions.
 
+## Setup
+
+Python 3.11 or newer is required.
+
+```
+python -m venv .venv
+.venv\Scripts\activate        # Windows; on Linux/macOS: source .venv/bin/activate
+pip install -e .[dev]
+pytest
+```
+
 ## Structure
 
 ```
