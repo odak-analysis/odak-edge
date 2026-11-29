@@ -41,3 +41,31 @@ python -m analysis.benchmark power --hwinfo-log <hwinfo log>.csv --results bench
 ```
 
 `--runtime cpu` runs the detector on the CPU instead. The `power` command fails if the log does not cover a whole run, so a log that was started late or stopped early never gives a partial average.
+
+# Sprint 4 benchmark on a CPU-only laptop (ODK-41)
+
+The records are in `sprint4-cpu-only-laptop.jsonl`, written by `python -m analysis.benchmark` with `--issue ODK-41` on 29.11.2026 from commit `5899a24`. No power was measured (not part of ODK-41), so `avg_power_w` stays empty and there is no idle line.
+
+## Setup
+
+The machine is Batıkan's laptop, which has no dedicated GPU: Intel Core Ultra 7 255H (16 cores: 6 performance, 8 efficient, 2 low-power), integrated Intel Arc 140T graphics (not used), 32 GB RAM, Windows 11 Home. It stayed on AC power with the Windows "Balanced" power plan and was not used during the measurements. The environment is Python 3.13.3 with the ODK-38 locked versions, including the CPU build `onnxruntime==1.32.0`; the detector ran on `CPUExecutionProvider`.
+
+Everything else is the same as on the reference laptop: the same two clips and segments, the same `config/edge.example.toml`, the same RTMO-s model and OC-SORT settings, and frames resized to 640×360.
+
+## Results
+
+On the 1–3 people clip the median speed was 2.16 FPS over 4,290 frames (2,017 s of processing, 1 pass over the segment). On the 8+ people clip it was 2.07 FPS over 4,230 frames (2,086 s, 1 pass). Both runs finished without a crash. The first 30 frames of each run are left out of the median as warm-up.
+
+Both runs are below the O5 minimum of 5 FPS: without a GPU this laptop reaches less than half of the minimum, about 13 times slower than the reference laptop on its GPU (27.52 and 27.75 FPS).
+
+Each run took about 34 minutes instead of 10, because the benchmark always reads the whole segment at least once and a segment of about 4,300 frames takes that long at about 2 FPS.
+
+## What these numbers do and do not cover
+
+The limits in the section above apply here too: only reading, pose detection and tracking are timed, the 8+ people clip does not show the cost of a real crowd, and these are rendered clips.
+
+No optimization was tried (lower resolution, frame skipping, a smaller model, or ONNX Runtime thread settings); that is outside ODK-41. During the runs the CPU was only about half busy, so the default ONNX Runtime settings may not use this processor well.
+
+## How to repeat the runs
+
+Use the commands of the reference laptop section with `--runtime cpu`, `--issue ODK-41` and `--out benchmark-results/sprint4-cpu-only-laptop.jsonl`, and skip the `idle` and `power` commands.
