@@ -2,7 +2,7 @@
 
 Tests for the analysis program, the setup tool and the shared code.
 
-No tests yet.
+`test_environment.py` checks that the environment is set up correctly (Python version and core packages).
 
 ## Sprint 4 test clips
 
