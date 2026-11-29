@@ -78,7 +78,7 @@ def main():
     parser.add_argument(
         "--input",
         type=Path,
-        default=workspace / "test-data" / "odk-43" / "1-3 vid.mp4",
+        default=workspace / "data" / "clips" / "scene_072_camera_0651.mp4",
         help="Path to the video to preview.",
     )
     parser.add_argument(
