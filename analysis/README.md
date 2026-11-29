@@ -71,7 +71,7 @@ The detector runs on the CPU by default. To use an NVIDIA GPU, install the GPU b
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip uninstall -y onnxruntime
-.\.venv\Scripts\python.exe -m pip install "onnxruntime-gpu[cuda,cudnn]"
+.\.venv\Scripts\python.exe -m pip install "onnxruntime-gpu[cuda,cudnn]==1.32.0"
 ```
 
 The model path comes from the `[detector]` table of the configuration file and is relative to that file. With the example file, the weights are expected in `models\rtmo-s\end2end.onnx` next to the repository folder.
