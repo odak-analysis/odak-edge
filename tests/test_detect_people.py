@@ -55,6 +55,6 @@ class DetectionOutputTest(unittest.TestCase):
             },
             {"frame_index": 1, "people": []},
         ])
-        self.assertEqual(stderr.getvalue().strip(), "2 kare islendi")
+        self.assertEqual(stderr.getvalue().strip(), "2 frames processed")
         show.assert_not_called()
         video.release.assert_called_once()
