@@ -57,6 +57,12 @@ def test_start_seconds_skips_the_beginning(tiny_clip, screen, capsys):
     assert capsys.readouterr().out.strip() == "30 frames processed"
 
 
+def test_start_seconds_past_the_end_returns_2(tiny_clip, screen, capsys):
+    assert main(["--config", EXAMPLE, "--input", str(tiny_clip), "--start-seconds", "100"]) == 2
+    out = capsys.readouterr()
+    assert out.err.startswith("error: no frame to read") and out.out == ""
+
+
 def test_writes_nothing_to_disk(tiny_clip, tmp_path, screen, monkeypatch):
     work = tmp_path / "work"
     work.mkdir()

@@ -44,6 +44,8 @@ def _run(args: argparse.Namespace) -> int:
             while True:
                 ok, frame = video.read()
                 if not ok:
+                    if not processed:
+                        raise ValueError(f"no frame to read from {args.start_seconds}s in {args.input}")
                     break
                 people = pipeline.process(frame)
                 processed += 1
