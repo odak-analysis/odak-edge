@@ -4,11 +4,11 @@ The analysis program. It reads the camera video inside the store and produces an
 
 ## Run person detection
 
-Run these commands in PowerShell from the repository root. If you already have a virtual environment with OpenCV and ONNX Runtime, skip setup.
+Run these commands in PowerShell from the repository root. If you already have the project environment from the root README (ODK-38, `requirements.lock`), skip setup. Otherwise install the same pinned versions:
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install opencv-python onnxruntime
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install numpy==2.5.5 opencv-python==4.14.0.94 onnxruntime==1.32.0
 ```
 
 The detection model is **RTMO-s Body7 (640 × 640)**. Download the [OpenMMLab ONNX archive](https://download.openmmlab.com/mmpose/v1/projects/rtmo/onnx_sdk/rtmo-s_8xb32-600e_body7-640x640-dac2bf74_20231211.zip) and extract its `end2end.onnx` file. Keep the model and the [ODK-43 test clips](https://hasat.atlassian.net/browse/ODK-43?focusedCommentId=10172) outside the repository.
