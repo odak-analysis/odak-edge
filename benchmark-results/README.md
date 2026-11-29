@@ -25,3 +25,19 @@ The power is read from a HWiNFO log (2 s polling, about 300 samples per run) and
 The 8+ people run does not show the cost of a real crowd. On that clip the model finds a median of 3 people per frame while the labels have a median of 10 (measured in ODK-44, Jira comment 10175). The similar speeds of the two runs should not be read as speed being independent of crowd size.
 
 These are rendered clips. A run on real camera footage has not been done.
+
+## How to repeat the runs
+
+Start HWiNFO in sensors mode and start its CSV logging before the first command; keep it running until the last one. Then, from the repository root and with the clips from ODK-43 in `../data/clips/`:
+
+```
+python -m analysis.benchmark idle --minutes 5 --machine "<machine>" --power-plan Balanced --out benchmark-results/<name>.jsonl
+
+python -m analysis.benchmark run --config config/edge.example.toml --clip ../data/clips/scene_072_camera_0651.mp4 --input-type rendered --crowd 1-3 --segment 655 799 --min-minutes 10 --runtime gpu --machine "<machine>" --power-plan Balanced --out benchmark-results/<name>.jsonl
+
+python -m analysis.benchmark run --config config/edge.example.toml --clip ../data/clips/scene_080_camera_0782.mp4 --input-type rendered --crowd 8+ --segment 260 402 --min-minutes 10 --runtime gpu --machine "<machine>" --power-plan Balanced --out benchmark-results/<name>.jsonl
+
+python -m analysis.benchmark power --hwinfo-log <hwinfo log>.csv --results benchmark-results/<name>.jsonl
+```
+
+`--runtime cpu` runs the detector on the CPU instead. The `power` command fails if the log does not cover a whole run, so a log that was started late or stopped early never gives a partial average.
