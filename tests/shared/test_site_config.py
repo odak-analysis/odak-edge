@@ -1,0 +1,84 @@
+from pathlib import Path
+
+import pytest
+
+from analysis.pipeline import load_pipeline_config
+from shared.config import CountingLine, load_site_config
+
+EXAMPLE = Path(__file__).resolve().parents[2] / "config" / "edge.example.toml"
+
+STORE = '[store]\nid = "store-01"\n'
+ENTRANCE = "[entrance]\nline = [[0, 100], [200, 100]]\ninside = [100, 200]\n"
+
+
+def write(tmp_path, text):
+    path = tmp_path / "edge.toml"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize("inside_y, sign", [(15, 1), (5, -1)])
+def test_signed_distance_positive_on_inside_side(inside_y, sign):
+    line = CountingLine(line=((0, 10), (10, 10)), inside=(5, inside_y))
+    assert line.signed_distance((5, 13)) == pytest.approx(3 * sign)
+    assert line.signed_distance((5, 8)) == pytest.approx(-2 * sign)
+
+
+@pytest.mark.parametrize("p, q, expected", [
+    ((5, -1), (5, 1), True),
+    ((10, -1), (10, 1), True),     # through an end point
+    ((15, -1), (15, 1), False),    # beyond the segment
+    ((5, 1), (5, 2), False),       # one side only
+])
+def test_crosses_segment(p, q, expected):
+    line = CountingLine(line=((0, 0), (10, 0)), inside=(5, 5))
+    assert line.crosses_segment(p, q) is expected
+
+
+def test_load_site_config(tmp_path):
+    site = load_site_config(write(tmp_path, STORE + ENTRANCE))
+    assert site.store_id == "store-01"
+    assert site.entrance.line == ((0.0, 100.0), (200.0, 100.0))
+    assert site.entrance.inside == (100.0, 200.0)
+    assert site.entrance.dead_band == 10.0
+
+
+def test_load_example_config():
+    site = load_site_config(EXAMPLE)
+    assert site.store_id == "store-01"
+    assert len(site.entrance.line) == 2
+    assert site.entrance.dead_band == 10.0
+
+
+def test_pipeline_still_loads_example():
+    load_pipeline_config(EXAMPLE)
+
+
+def entrance(line="[[0, 100], [200, 100]]", inside="[100, 200]", extra=""):
+    return f"[entrance]\nline = {line}\ninside = {inside}\n{extra}"
+
+
+@pytest.mark.parametrize("text, message", [
+    (ENTRANCE, "store"),
+    ('[store]\nid = ""\n' + ENTRANCE, "store id"),
+    ("[store]\nid = 7\n" + ENTRANCE, "store id"),
+    ('[store]\nid = "s"\nname = "x"\n' + ENTRANCE, "unknown store"),
+    (STORE, "entrance"),
+    (STORE + "[entrance]\ninside = [1, 1]\n", "line is missing"),
+    (STORE + "[entrance]\nline = [[0, 1], [2, 1]]\n", "inside is missing"),
+    (STORE + entrance(line="[[0, 100]]"), "line"),
+    (STORE + entrance(line="[[0, 100], [200, 100], [300, 100]]"), "line"),
+    (STORE + entrance(line="[[5, 5], [5, 5]]"), "different"),
+    (STORE + entrance(inside="[50, 100]"), "on the line"),
+    (STORE + entrance(inside="[nan, 200]"), "inside"),
+    (STORE + entrance(line="[[-1, 100], [200, 100]]"), "line"),
+    (STORE + entrance(inside='["10", 200]'), "inside"),
+    (STORE + entrance(inside="[true, 200]"), "inside"),
+    (STORE + entrance(inside="[100]"), "inside"),
+    (STORE + entrance(extra="dead_band = -1\n"), "dead_band"),
+    (STORE + entrance(extra="dead_band = inf\n"), "dead_band"),
+    (STORE + entrance(extra='direction = "up"\n'), "unknown entrance"),
+])
+def test_rejects_bad_site_config(tmp_path, text, message):
+    with pytest.raises(ValueError, match=message):
+        load_site_config(write(tmp_path, text))

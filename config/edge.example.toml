@@ -12,3 +12,11 @@ delta_t = 3           # frames back used to estimate a person's direction of mot
 asso_func = "iou"     # overlap measure for later matching rounds (first round is always iou): iou, giou, diou, ciou or ct_dist
 inertia = 0.2         # weight of the motion direction when matching
 use_byte = false      # also match low-score detections (BYTE association)
+
+[store]
+id = "store-01"       # store code assigned on the server, also used in the aggregate payload (ODK-51)
+
+[entrance]
+line = [[700, 820], [1250, 820]]  # counting line: two points in pixels of the original video frame
+inside = [975, 600]               # any point on the inward side of the line
+dead_band = 10                    # pixels on each side of the line in which a foot point changes nothing
