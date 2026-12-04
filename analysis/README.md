@@ -88,3 +88,48 @@ The model path comes from the `[detector]` table of the configuration file and i
 ```
 
 Press **Q** or **Esc** to stop. Use `--start-seconds` to start later in the video. If `--runtime gpu` is given and the detector cannot run on the GPU, the run stops with an error instead of falling back to the CPU.
+
+## Entry counting
+
+`analysis/entries.py` counts one entry each time a tracked person crosses the entrance counting line inwards. The visitor definition is in the Statement of Work (SoW): FR-05 (Scope of Work, Table 8) and "Visitor (entry)" (Acceptance Criteria, Metric definitions).
+
+### Configuration
+
+```toml
+[store]
+id = "store-01"                    # store code assigned on the server (ODK-51)
+
+[entrance]
+line = [[700, 820], [1250, 820]]   # the counting line: two points
+inside = [975, 600]                # any point on the inward side
+dead_band = 10                     # optional, pixels; 10 if left out
+confirm_frames = 3                 # optional, observations in a row; 3 if left out
+```
+
+All coordinates are pixels of the original video frame. There is one entrance line. Until the setup tool can draw it (SoW SF1.7, Table 5; FR-37, Table 13; ODK-62), enter the points by hand.
+
+### Rules
+
+- A person stands at the bottom centre of the box (the foot point).
+- A person is outside or inside only after the foot point is at least `dead_band` pixels from the line in `confirm_frames` observations in a row. Small movements on the line and a box that jumps for a frame or two (hidden feet) count nothing. The entry has the time of the first of these frames.
+- An entry is a change from outside to inside along a path that meets the line segment. Crossing outwards, or passing beyond the ends of the line, counts nothing.
+- Someone who goes back outside and enters again is counted again, because people are not re-identified (FR-05; PC-1, SoW Scope of Work).
+- An entry event holds only its time. Track numbers stay in memory (PC-1).
+
+### Limitations
+
+- **Every tracked person is treated as a customer.** Excluding staff (FR-12, SoW Table 10) is not built yet.
+- A track that is first seen on the inner side is not counted. This happens when the tracker loses a person at the line and gives them a new number, or when a person is first detected past the line.
+- A person who only just crosses and stays close to the line, or is seen on one side for fewer than `confirm_frames` frames, is not counted. Larger `dead_band` and `confirm_frames` values give fewer false entries and more missed ones; both defaults still need tuning on labelled recordings.
+- People the detector misses are not counted. In a crowd the detector finds only part of the people ([ODK-44](https://hasat.atlassian.net/browse/ODK-44?focusedCommentId=10175)).
+- The entry error target (NFR-06, SoW Table 22: at most 15 %, target 10 %) has not been measured yet.
+
+### Check a line on a video
+
+`analysis/print_entries.py` prints the video time of every entry and the totals. It is a development check; the full run command comes with ODK-53. Copy the example configuration outside the repository, set the line, and run:
+
+```powershell
+.\.venv\Scripts\python.exe -m analysis.print_entries --config ..\edge.local.toml --input "..\data\clips\scene_080_camera_0782.mp4" --runtime gpu --start-seconds 260 --end-seconds 402 --show
+```
+
+The model path in a copied configuration is relative to the copy. `--show` opens a window with the line, an arrow to the inside point and the foot points. Press **Q** or **Esc** to stop. No file is written (NFR-14, SoW Table 24).
