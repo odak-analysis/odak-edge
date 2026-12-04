@@ -41,6 +41,7 @@ def test_load_site_config(tmp_path):
     assert site.entrance.line == ((0.0, 100.0), (200.0, 100.0))
     assert site.entrance.inside == (100.0, 200.0)
     assert site.entrance.dead_band == 10.0
+    assert site.entrance.confirm_frames == 3
 
 
 def test_load_example_config():
@@ -77,6 +78,9 @@ def entrance(line="[[0, 100], [200, 100]]", inside="[100, 200]", extra=""):
     (STORE + entrance(inside="[100]"), "inside"),
     (STORE + entrance(extra="dead_band = -1\n"), "dead_band"),
     (STORE + entrance(extra="dead_band = inf\n"), "dead_band"),
+    (STORE + entrance(extra="confirm_frames = 0\n"), "confirm_frames"),
+    (STORE + entrance(extra="confirm_frames = 1.5\n"), "confirm_frames"),
+    (STORE + entrance(extra="confirm_frames = true\n"), "confirm_frames"),
     (STORE + entrance(extra='direction = "up"\n'), "unknown entrance"),
 ])
 def test_rejects_bad_site_config(tmp_path, text, message):

@@ -103,6 +103,7 @@ id = "store-01"                    # store code assigned on the server (ODK-51)
 line = [[700, 820], [1250, 820]]   # the counting line: two points
 inside = [975, 600]                # any point on the inward side
 dead_band = 10                     # optional, pixels; 10 if left out
+confirm_frames = 3                 # optional, observations in a row; 3 if left out
 ```
 
 All coordinates are pixels of the original video frame. There is one entrance line. Until the setup tool can draw it (SoW SF1.7, Table 5; FR-37, Table 13; ODK-62), enter the points by hand.
@@ -110,7 +111,7 @@ All coordinates are pixels of the original video frame. There is one entrance li
 ### Rules
 
 - A person stands at the bottom centre of the box (the foot point).
-- A foot point is outside or inside only once it is at least `dead_band` pixels from the line, so small movements on the line count nothing.
+- A person is outside or inside only after the foot point is at least `dead_band` pixels from the line in `confirm_frames` observations in a row. Small movements on the line and a box that jumps for a frame or two (hidden feet) count nothing. The entry has the time of the first of these frames.
 - An entry is a change from outside to inside along a path that meets the line segment. Crossing outwards, or passing beyond the ends of the line, counts nothing.
 - Someone who goes back outside and enters again is counted again, because people are not re-identified (FR-05; PC-1, SoW Scope of Work).
 - An entry event holds only its time. Track numbers stay in memory (PC-1).
@@ -119,6 +120,7 @@ All coordinates are pixels of the original video frame. There is one entrance li
 
 - **Every tracked person is treated as a customer.** Excluding staff (FR-12, SoW Table 10) is not built yet.
 - A track that is first seen on the inner side is not counted. This happens when the tracker loses a person at the line and gives them a new number, or when a person is first detected past the line.
+- A person who only just crosses and stays close to the line, or is seen on one side for fewer than `confirm_frames` frames, is not counted. Larger `dead_band` and `confirm_frames` values give fewer false entries and more missed ones; both defaults still need tuning on labelled recordings.
 - People the detector misses are not counted. In a crowd the detector finds only part of the people ([ODK-44](https://hasat.atlassian.net/browse/ODK-44?focusedCommentId=10175)).
 - The entry error target (NFR-06, SoW Table 22: at most 15 %, target 10 %) has not been measured yet.
 

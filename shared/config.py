@@ -18,8 +18,9 @@ from typing import Any, Mapping
 from .geometry import Point
 
 DEFAULT_DEAD_BAND = 10.0
+DEFAULT_CONFIRM_FRAMES = 3
 _STORE_KEYS = frozenset({"id"})
-_ENTRANCE_KEYS = frozenset({"line", "inside", "dead_band"})
+_ENTRANCE_KEYS = frozenset({"line", "inside", "dead_band", "confirm_frames"})
 
 
 def _number(value: Any, name: str) -> float:
@@ -46,12 +47,14 @@ class CountingLine:
     """A line segment at an entrance, with a point that marks the inward side.
 
     ``dead_band`` is the distance in pixels on each side of the line within which
-    a foot point does not change sides.
+    a foot point does not change sides. ``confirm_frames`` is the number of
+    observations in a row beyond that band after which a person is on a side.
     """
 
     line: tuple[Point, Point]
     inside: Point
     dead_band: float = DEFAULT_DEAD_BAND
+    confirm_frames: int = DEFAULT_CONFIRM_FRAMES
 
     def __post_init__(self) -> None:
         if not isinstance(self.line, (list, tuple)) or len(self.line) != 2:
@@ -62,6 +65,9 @@ class CountingLine:
         object.__setattr__(self, "line", ends)
         object.__setattr__(self, "inside", _point(self.inside, "entrance inside"))
         object.__setattr__(self, "dead_band", _number(self.dead_band, "entrance dead_band"))
+        frames = self.confirm_frames
+        if isinstance(frames, bool) or not isinstance(frames, int) or frames < 1:
+            raise ValueError(f"entrance confirm_frames must be a whole number of 1 or more, got {frames!r}")
         if math.isclose(_cross(*ends, self.inside), 0.0, abs_tol=1e-6):
             raise ValueError(f"entrance inside point {self.inside} must not be on the line")
 

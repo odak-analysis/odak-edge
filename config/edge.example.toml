@@ -20,3 +20,4 @@ id = "store-01"       # store code assigned on the server, also used in the aggr
 line = [[700, 820], [1250, 820]]  # counting line: two points in pixels of the original video frame
 inside = [975, 600]               # any point on the inward side of the line
 dead_band = 10                    # pixels on each side of the line in which a foot point changes nothing
+confirm_frames = 3                # observations in a row beyond the dead band before a person is on a side
