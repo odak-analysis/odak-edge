@@ -133,3 +133,29 @@ All coordinates are pixels of the original video frame. There is one entrance li
 ```
 
 The model path in a copied configuration is relative to the copy. `--show` opens a window with the line, an arrow to the inside point and the foot points. Press **Q** or **Esc** to stop. No file is written (NFR-14, SoW Table 24).
+
+## Aisle dwell time
+
+Add `[dwell]` and one `[[aisles]]` table per aisle to the same edge TOML file used for entry counting. Each aisle has a unique ID and a floor polygon. List the vertices in order around the floor area in pixels of the original video frame. The polygon closes automatically. `frame_pixels` is the default coordinate space.
+
+```toml
+[dwell]
+visit_gap_seconds = 1.5
+
+[[aisles]]
+id = "aisle-01"
+coordinate_space = "frame_pixels"
+polygon = [[915, 975], [1260, 975], [1120, 765], [890, 765]]
+```
+
+The counter uses the bottom centre of a person's box. The first frame with that point inside the polygon or on its edge starts the visit. A brief exit or tracking gap shorter than `visit_gap_seconds` counts as part of the same visit when the same track returns. A return at or after the threshold starts another visit. For a sustained exit, the first observed outside frame ends the visit. For an unresolved tracking loss, the last frame seen inside ends it. At the end of the recording, the counter closes outstanding visits using the same end rules. A track seen inside for only one frame can produce a zero-second visit.
+
+**Every tracked person is treated as a customer.** A new track ID starts a separate visit. Finished visits expose only the aisle ID, end time and duration in seconds. The caller supplies the time of every frame, including empty frames, and flushes the counter when the run stops.
+
+The example polygon covers part of the centre aisle in ODK-43 camera 0782. To check it against manual timings, copy `config/edge.example.toml` outside the repository, set the model path, and run the development check:
+
+```powershell
+.\.venv\Scripts\python.exe -m analysis.print_dwell --config ..\edge.local.toml --input "..\data\clips\scene_080_camera_0782.mp4" --start-seconds 307 --end-seconds 331
+```
+
+The command reports end times relative to the start of the video and processes frames in memory. Add `--show` to open a paused preview with yellow aisle polygons, green foot points inside an aisle, and pink foot points outside. The preview reports closed visits and the last recorded duration. Press **Space** to play or pause, **N** to advance one frame while paused, and **Q** or **Esc** to close. In the console, **Ctrl+C** ends the run at the last processed frame. The full aggregation command belongs to ODK-53.
