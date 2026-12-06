@@ -21,3 +21,11 @@ line = [[700, 820], [1250, 820]]  # counting line: two points in pixels of the o
 inside = [975, 600]               # any point on the inward side of the line
 dead_band = 10                    # pixels on each side of the line in which a foot point changes nothing
 confirm_frames = 3                # observations in a row beyond the dead band before a person is on a side
+
+[dwell]
+visit_gap_seconds = 1.5           # shorter exits and tracking gaps keep the visit open
+
+[[aisles]]
+id = "aisle-01"
+coordinate_space = "frame_pixels"
+polygon = [[915, 975], [1260, 975], [1120, 765], [890, 765]]  # ODK-43 camera 0782 example

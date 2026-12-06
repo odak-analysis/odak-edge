@@ -42,6 +42,8 @@ def test_load_site_config(tmp_path):
     assert site.entrance.inside == (100.0, 200.0)
     assert site.entrance.dead_band == 10.0
     assert site.entrance.confirm_frames == 3
+    assert site.aisles == ()
+    assert site.visit_gap_seconds == 1.5
 
 
 def test_load_example_config():
@@ -49,6 +51,9 @@ def test_load_example_config():
     assert site.store_id == "store-01"
     assert len(site.entrance.line) == 2
     assert site.entrance.dead_band == 10.0
+    assert site.aisles[0].id == "aisle-01"
+    assert site.aisles[0].coordinate_space == "frame_pixels"
+    assert site.visit_gap_seconds == 1.5
 
 
 def test_pipeline_still_loads_example():
@@ -86,3 +91,36 @@ def entrance(line="[[0, 100], [200, 100]]", inside="[100, 200]", extra=""):
 def test_rejects_bad_site_config(tmp_path, text, message):
     with pytest.raises(ValueError, match=message):
         load_site_config(write(tmp_path, text))
+
+
+AISLE = '[[aisles]]\nid = "a1"\npolygon = [[0, 0], [40, 0], [20, 20]]\n'
+
+
+def test_load_aisles_and_custom_tolerance(tmp_path):
+    second = AISLE.replace('"a1"', '"a2"')
+    settings = STORE + ENTRANCE + "[dwell]\nvisit_gap_seconds = 2.75\n" + AISLE + second
+    site = load_site_config(write(tmp_path, settings))
+    assert site.visit_gap_seconds == 2.75
+    assert [aisle.id for aisle in site.aisles] == ["a1", "a2"]
+    assert site.aisles[0].polygon == ((0.0, 0.0), (40.0, 0.0), (20.0, 20.0))
+
+
+@pytest.mark.parametrize(("extra", "message"), [
+    (AISLE + AISLE, "unique"),
+    (AISLE.replace('"a1"', '" "'), "aisle id"),
+    (AISLE.replace('id = "a1"\n', ""), "id is missing"),
+    ('[[aisles]]\nid = "a1"\n', "polygon is missing"),
+    (AISLE + 'coordinate_space = "floor_plan"\n', "coordinate_space"),
+    (AISLE + "unknown = 1\n", "unknown"),
+    (AISLE.replace("[40, 0]", "[nan, 0]"), "finite"),
+    (AISLE.replace("[40, 0]", "[0, 0]"), "simple polygon"),
+    (AISLE.replace("[20, 20]", "[20, 0]"), "simple polygon"),
+    (AISLE.replace("[[0, 0], [40, 0], [20, 20]]", "[[0, 0], [40, 40], [0, 40], [20, 0]]"),
+     "simple polygon"),
+    ("[aisles]\n", "array"),
+    ("[dwell]\nvisit_gap_seconds = -1\n", "visit_gap_seconds"),
+    ("[dwell]\nvisit_gap_seconds = inf\n", "visit_gap_seconds"),
+])
+def test_rejects_bad_dwell_settings(tmp_path, extra, message):
+    with pytest.raises(ValueError, match=message):
+        load_site_config(write(tmp_path, STORE + ENTRANCE + extra))

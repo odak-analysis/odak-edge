@@ -1,4 +1,4 @@
-"""The site settings of the edge configuration: store code and entrance counting line.
+"""The store, entrance line and aisle areas of the edge configuration.
 
 The analysis program and the setup tool read the same TOML file. This module only
 reads it. Coordinates are pixels of the original video frame.
@@ -15,12 +15,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping
 
-from .geometry import Point
+from .geometry import Point, cross, is_simple_polygon
 
 DEFAULT_DEAD_BAND = 10.0
 DEFAULT_CONFIRM_FRAMES = 3
+DEFAULT_VISIT_GAP_SECONDS = 1.5
 _STORE_KEYS = frozenset({"id"})
 _ENTRANCE_KEYS = frozenset({"line", "inside", "dead_band", "confirm_frames"})
+_AISLE_KEYS = frozenset({"id", "polygon", "coordinate_space"})
+_DWELL_KEYS = frozenset({"visit_gap_seconds"})
 
 
 def _number(value: Any, name: str) -> float:
@@ -35,11 +38,6 @@ def _point(value: Any, name: str) -> Point:
     if not isinstance(value, (list, tuple)) or len(value) != 2:
         raise ValueError(f"{name} must be a point [x, y], got {value!r}")
     return _number(value[0], name), _number(value[1], name)
-
-
-def _cross(a: Point, b: Point, p: Point) -> float:
-    """Twice the signed area of a, b, p: its sign says on which side of a-b p lies."""
-    return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
 
 
 @dataclass(frozen=True)
@@ -68,40 +66,74 @@ class CountingLine:
         frames = self.confirm_frames
         if isinstance(frames, bool) or not isinstance(frames, int) or frames < 1:
             raise ValueError(f"entrance confirm_frames must be a whole number of 1 or more, got {frames!r}")
-        if math.isclose(_cross(*ends, self.inside), 0.0, abs_tol=1e-6):
+        if math.isclose(cross(*ends, self.inside), 0.0, abs_tol=1e-6):
             raise ValueError(f"entrance inside point {self.inside} must not be on the line")
 
     def signed_distance(self, p: Point) -> float:
         """Distance of p from the endless line through the segment; positive inside."""
         a, b = self.line
-        towards_inside = math.copysign(1.0, _cross(a, b, self.inside))
-        return towards_inside * _cross(a, b, p) / math.dist(a, b)
+        towards_inside = math.copysign(1.0, cross(a, b, self.inside))
+        return towards_inside * cross(a, b, p) / math.dist(a, b)
 
     def crosses_segment(self, p: Point, q: Point) -> bool:
         """Whether the straight path from p to q meets the segment, end points included."""
         a, b = self.line
-        ends = _cross(a, b, p), _cross(a, b, q)
+        ends = cross(a, b, p), cross(a, b, q)
         if ends == (0.0, 0.0):  # a path along the line does not cross it
             return False
-        return ends[0] * ends[1] <= 0 and _cross(p, q, a) * _cross(p, q, b) <= 0
+        return ends[0] * ends[1] <= 0 and cross(p, q, a) * cross(p, q, b) <= 0
+
+
+@dataclass(frozen=True)
+class AisleArea:
+    """An ID and ordered floor polygon in original-frame pixels."""
+
+    id: str
+    polygon: tuple[Point, ...]
+    coordinate_space: str = "frame_pixels"
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.id, str) or not self.id.strip():
+            raise ValueError(f"aisle id must be a non-empty string, got {self.id!r}")
+        if self.coordinate_space != "frame_pixels":
+            raise ValueError(f"aisle {self.id!r} coordinate_space must be 'frame_pixels'")
+        if not isinstance(self.polygon, (tuple, list)):
+            raise ValueError(f"aisle {self.id!r} polygon must be a list of points")
+        polygon = tuple(_point(p, f"aisle {self.id!r} polygon") for p in self.polygon)
+        if not is_simple_polygon(polygon):
+            raise ValueError(f"aisle {self.id!r} polygon must be a simple polygon with nonzero area")
+        object.__setattr__(self, "polygon", polygon)
 
 
 @dataclass(frozen=True)
 class SiteConfig:
     store_id: str
     entrance: CountingLine
+    aisles: tuple[AisleArea, ...] = ()
+    visit_gap_seconds: float = DEFAULT_VISIT_GAP_SECONDS
 
     def __post_init__(self) -> None:
         # The server assigns the code; the payload uses the same one (ODK-51).
         if not isinstance(self.store_id, str) or not self.store_id:
             raise ValueError(f"store id must be a non-empty string, got {self.store_id!r}")
+        aisles = tuple(self.aisles)
+        if len({aisle.id for aisle in aisles}) != len(aisles):
+            raise ValueError("aisle ids must be unique")
+        object.__setattr__(self, "aisles", aisles)
+        object.__setattr__(self, "visit_gap_seconds",
+                           _number(self.visit_gap_seconds, "dwell visit_gap_seconds"))
 
 
 def _table(data: Mapping[str, Any], name: str, known: frozenset[str],
-           required: tuple[str, ...]) -> Mapping[str, Any]:
+           required: tuple[str, ...] = ()) -> Mapping[str, Any]:
     table = data.get(name)
     if not isinstance(table, dict):
-        raise ValueError(f"the [{name}] table is missing")
+        raise ValueError(f"the [{name}] table is missing or invalid")
+    return _settings(table, name, known, required)
+
+
+def _settings(table: Mapping[str, Any], name: str, known: frozenset[str],
+              required: tuple[str, ...]) -> Mapping[str, Any]:
     unknown = sorted(set(table) - known)
     if unknown:
         raise ValueError(f"unknown {name} setting(s): {', '.join(unknown)}")
@@ -112,9 +144,18 @@ def _table(data: Mapping[str, Any], name: str, known: frozenset[str],
 
 
 def load_site_config(path: Path) -> SiteConfig:
-    """Read [store] and [entrance]; other tables belong to other readers."""
+    """Read [store], [entrance], and optional [dwell] and [[aisles]] settings."""
     with open(path, "rb") as f:
         data = tomllib.load(f)
     store = _table(data, "store", _STORE_KEYS, ("id",))
     entrance = _table(data, "entrance", _ENTRANCE_KEYS, ("line", "inside"))
-    return SiteConfig(store_id=store["id"], entrance=CountingLine(**entrance))
+    dwell = _table(data, "dwell", _DWELL_KEYS) if "dwell" in data else {}
+    rows = data.get("aisles", [])
+    if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
+        raise ValueError("aisles must be an array of [[aisles]] tables")
+    aisles = tuple(
+        AisleArea(**_settings(row, f"aisles[{i}]", _AISLE_KEYS, ("id", "polygon")))
+        for i, row in enumerate(rows, start=1)
+    )
+    return SiteConfig(store_id=store["id"], entrance=CountingLine(**entrance),
+                      aisles=aisles, **dwell)
