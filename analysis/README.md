@@ -145,14 +145,14 @@ visit_gap_seconds = 1.5
 [[aisles]]
 id = "aisle-01"
 coordinate_space = "frame_pixels"
-polygon = [[915, 975], [1260, 975], [1120, 765], [890, 765]]
+polygon = [[880, 1025], [1348, 955], [1055, 625], [809, 607], [822, 635], [878, 674]]
 ```
 
 The counter uses the bottom centre of a person's box. The first frame with that point inside the polygon or on its edge starts the visit. A brief exit or tracking gap shorter than `visit_gap_seconds` counts as part of the same visit when the same track returns. A return at or after the threshold starts another visit. For a sustained exit, the first observed outside frame ends the visit. For an unresolved tracking loss, the last frame seen inside ends it. At the end of the recording, the counter closes outstanding visits using the same end rules. A track seen inside for only one frame can produce a zero-second visit.
 
 **Every tracked person is treated as a customer.** A new track ID starts a separate visit. Finished visits expose only the aisle ID, end time and duration in seconds. The caller supplies the time of every frame, including empty frames, and flushes the counter when the run stops.
 
-The example polygon covers part of the centre aisle in ODK-43 camera 0782. To check it against manual timings, copy `config/edge.example.toml` outside the repository, set the model path, and run the development check:
+The example polygon follows the aisle floor between the two shelves in ODK-43 camera 0782. To check it against manual timings, copy `config/edge.example.toml` outside the repository, set the model path, and run the development check:
 
 ```powershell
 .\.venv\Scripts\python.exe -m analysis.print_dwell --config ..\edge.local.toml --input "..\data\clips\scene_080_camera_0782.mp4" --start-seconds 307 --end-seconds 331

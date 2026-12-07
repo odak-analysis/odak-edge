@@ -28,4 +28,4 @@ visit_gap_seconds = 1.5           # shorter exits and tracking gaps keep the vis
 [[aisles]]
 id = "aisle-01"
 coordinate_space = "frame_pixels"
-polygon = [[915, 975], [1260, 975], [1120, 765], [890, 765]]  # ODK-43 camera 0782 example
+polygon = [[880, 1025], [1348, 955], [1055, 625], [809, 607], [822, 635], [878, 674]]  # aisle floor between the two shelves in ODK-43 camera 0782
