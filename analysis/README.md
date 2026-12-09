@@ -126,7 +126,7 @@ All coordinates are pixels of the original video frame. There is one entrance li
 
 ### Check a line on a video
 
-`analysis/print_entries.py` prints the video time of every entry and the totals. It is a development check; the full run command comes with ODK-53. Copy the example configuration outside the repository, set the line, and run:
+`analysis/print_entries.py` prints the video time of every entry and the totals. It is a development check; the full run command is [`analysis.run`](#send-hourly-totals-to-the-server). Copy the example configuration outside the repository, set the line, and run:
 
 ```powershell
 .\.venv\Scripts\python.exe -m analysis.print_entries --config ..\edge.local.toml --input "..\data\clips\scene_080_camera_0782.mp4" --runtime gpu --start-seconds 260 --end-seconds 402 --show
@@ -158,4 +158,38 @@ The example polygon follows the aisle floor between the two shelves in ODK-43 ca
 .\.venv\Scripts\python.exe -m analysis.print_dwell --config ..\edge.local.toml --input "..\data\clips\scene_080_camera_0782.mp4" --start-seconds 307 --end-seconds 331
 ```
 
-The command reports end times relative to the start of the video and processes frames in memory. Add `--show` to open a paused preview with yellow aisle polygons, green foot points inside an aisle, and pink foot points outside. The preview reports closed visits and the last recorded duration. Press **Space** to play or pause, **N** to advance one frame while paused, and **Q** or **Esc** to close. In the console, **Ctrl+C** ends the run at the last processed frame. The full aggregation command belongs to ODK-53.
+The command reports end times relative to the start of the video and processes frames in memory. Add `--show` to open a paused preview with yellow aisle polygons, green foot points inside an aisle, and pink foot points outside. The preview reports closed visits and the last recorded duration. Press **Space** to play or pause, **N** to advance one frame while paused, and **Q** or **Esc** to close. In the console, **Ctrl+C** ends the run at the last processed frame. The command that totals visits per hour and sends them is [`analysis.run`](#send-hourly-totals-to-the-server).
+
+## Send hourly totals to the server
+
+`analysis.run` processes a recorded video without opening a window, totals the entries and aisle visits for each hour in store local time, and sends the running totals to the central server in the [aggregate data format v1](https://github.com/odak-analysis/odak-server/blob/main/docs/aggregate-format.md) (ODK-51). Only these numbers leave the store: no image, track number or coordinate is part of a payload (FR-16, FR-17, PC-2), and every payload is checked against the v1 schema (`analysis/schemas/`) before it is sent. Live camera streams are not supported yet.
+
+```powershell
+$env:ODAK_EDGE_TOKEN = "<the store's edge token>"
+.\.venv\Scripts\python.exe -m analysis.run --config ..\edge.local.toml --input "..\data\clips\mockstore_s5_20261205.mp4" --start-time 2026-12-05T14:30:00 --runtime gpu
+```
+
+`--start-time` is the time at which the video started. Without an offset it is read as store time; with an offset (`2026-12-05T11:30:00Z`) it is converted to store time. The time of each frame is the start time plus its position in the video. Dates and hours in the payloads are store local time.
+
+**Configuration** (the same edge TOML file as for counting):
+
+- `[store].time_zone`: the store's IANA time zone, for example `"Europe/Istanbul"`. Required by this command.
+- `[server].url`: the address that receives the totals, `https://.../api/edge/aggregates`. Plain `http` is accepted only for `localhost`, `127.0.0.1` and `::1` during development.
+- `[server].send_interval_seconds`: how often the running totals are sent, in real seconds. The default is `60`.
+- `ODAK_EDGE_TOKEN` (environment variable): the store's edge token. It is never read from a file and never printed or logged.
+
+The totals are sent at every interval and once more when the run ends. Each record is a running total for its hour, not a difference, and the server replaces what it stored. Every hour between the first and the last frame gets a record, with zero counts when nothing happened. An entry counts in the hour in which the line was crossed, and an aisle visit in the hour in which it ended.
+
+**Errors.** A failed send is logged and the totals are sent again at the next interval when the failure is temporary: no connection, a timeout, a server error (5xx), 408 or 429. Any other answer, including a redirect and 400, 401 or 403, will not change by waiting, so the run stops at once with the status and the server's message. (The Jira issue asks for a retry on every failure; this is a deliberate difference.) Redirects are never followed, so the token cannot be sent to another address. Logs go to the console (stderr) only; the run creates no file.
+
+At the end the command prints one line: `frames 50, entries 2, aisle visits 2, sends 11/11`. The exit code is:
+
+- `0`: the run finished and the last send succeeded.
+- `1`: the video or the detector failed during the run, or the last send failed temporarily. What was measured until then was still sent.
+- `2`: start-up error (arguments, configuration, missing `ODAK_EDGE_TOKEN`, unreadable video). Nothing was processed or sent.
+- `3`: the server refused a payload for good.
+- `130`: **Ctrl+C**. What was measured until then was still sent.
+
+**Known limit.** Two runs that report the same store hour replace each other's totals for that hour on the server, for example two clips that meet inside one hour. Keep the recordings of one run within their own hours until the live-camera task handles restarts.
+
+To try the command against a real server you need the `odak-server` branch with the receiving endpoint (ODK-55).
