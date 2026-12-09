@@ -14,13 +14,14 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .geometry import Point, cross, is_simple_polygon
 
 DEFAULT_DEAD_BAND = 10.0
 DEFAULT_CONFIRM_FRAMES = 3
 DEFAULT_VISIT_GAP_SECONDS = 1.5
-_STORE_KEYS = frozenset({"id"})
+_STORE_KEYS = frozenset({"id", "time_zone"})
 _ENTRANCE_KEYS = frozenset({"line", "inside", "dead_band", "confirm_frames"})
 _AISLE_KEYS = frozenset({"id", "polygon", "coordinate_space"})
 _DWELL_KEYS = frozenset({"visit_gap_seconds"})
@@ -111,11 +112,17 @@ class SiteConfig:
     entrance: CountingLine
     aisles: tuple[AisleArea, ...] = ()
     visit_gap_seconds: float = DEFAULT_VISIT_GAP_SECONDS
+    time_zone: str | None = None  # IANA name; dates and hours of the totals are in this zone
 
     def __post_init__(self) -> None:
         # The server assigns the code; the payload uses the same one (ODK-51).
         if not isinstance(self.store_id, str) or not self.store_id:
             raise ValueError(f"store id must be a non-empty string, got {self.store_id!r}")
+        if self.time_zone is not None:
+            try:
+                ZoneInfo(self.time_zone)
+            except (ValueError, TypeError, ZoneInfoNotFoundError):
+                raise ValueError(f"unknown time zone: {self.time_zone!r}") from None
         aisles = tuple(self.aisles)
         if len({aisle.id for aisle in aisles}) != len(aisles):
             raise ValueError("aisle ids must be unique")
@@ -158,4 +165,4 @@ def load_site_config(path: Path) -> SiteConfig:
         for i, row in enumerate(rows, start=1)
     )
     return SiteConfig(store_id=store["id"], entrance=CountingLine(**entrance),
-                      aisles=aisles, **dwell)
+                      aisles=aisles, time_zone=store.get("time_zone"), **dwell)

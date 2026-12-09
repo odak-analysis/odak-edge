@@ -15,6 +15,7 @@ use_byte = false      # also match low-score detections (BYTE association)
 
 [store]
 id = "store-01"       # store code assigned on the server, also used in the aggregate payload (ODK-51)
+time_zone = "Europe/Istanbul"  # IANA zone of the store; the hours of the totals follow it (ODK-53)
 
 [entrance]
 line = [[700, 820], [1250, 820]]  # counting line: two points in pixels of the original video frame
