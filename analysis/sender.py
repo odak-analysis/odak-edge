@@ -4,6 +4,7 @@ The edge token comes only from the environment; it is never logged or written.
 """
 from __future__ import annotations
 
+import http.client
 import ipaddress
 import json
 import math
@@ -132,7 +133,7 @@ class AggregateSender:
                 return SendResult(SendOutcome.OK, response.status)
         except urllib.error.HTTPError as error:
             return self._rejected(error)
-        except (urllib.error.URLError, OSError, ValueError) as error:
+        except (urllib.error.URLError, OSError, ValueError, http.client.HTTPException) as error:
             return SendResult(SendOutcome.TRANSIENT, None, type(error).__name__)
 
     def _rejected(self, error: urllib.error.HTTPError) -> SendResult:
@@ -147,6 +148,6 @@ def _detail(error: urllib.error.HTTPError) -> str:
     try:
         body = json.loads(error.read().decode("utf-8"))
         text = body.get("detail") if isinstance(body, dict) else None
-    except (ValueError, OSError):
+    except (ValueError, OSError, http.client.HTTPException):
         text = None
     return text if isinstance(text, str) and text else (error.reason or f"HTTP {error.code}")

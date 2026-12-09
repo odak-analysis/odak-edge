@@ -83,7 +83,9 @@ def _run(args: argparse.Namespace) -> int:
     if not math.isfinite(info.fps) or info.fps <= 0:
         raise ValueError(f"invalid frame rate for {args.input}")
     start = args.start_time
-    start = start.replace(tzinfo=zone) if start.tzinfo is None else start.astimezone(zone)
+    # Frame times are start + elapsed seconds on the UTC timeline, so a clock change in the
+    # store's zone cannot shift them; HourlyTotals turns them into store-local hours.
+    start = (start.replace(tzinfo=zone) if start.tzinfo is None else start).astimezone(timezone.utc)
 
     totals = HourlyTotals(zone, [aisle.id for aisle in site.aisles])
     sends = _Sends(site.store_id, totals, AggregateSender(server.url, token), token)

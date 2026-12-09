@@ -155,3 +155,38 @@ def test_timeout_is_transient(aggregate_server):
     aggregate_server.delay = 1.0
     result = AggregateSender(aggregate_server.url, TOKEN, timeout=0.2).send(make_payload())
     assert result.outcome is SendOutcome.TRANSIENT and result.status is None
+
+
+def _raw_server(reply: bytes):
+    """A server that answers the first request with raw bytes, then closes the connection."""
+    import threading
+    listener = socket.socket()
+    listener.bind(("127.0.0.1", 0))
+    listener.listen(1)
+
+    def serve():
+        connection, _ = listener.accept()
+        with connection:
+            received = b""
+            while b"\r\n\r\n" not in received:
+                received += connection.recv(65536)
+            head, _, body = received.partition(b"\r\n\r\n")
+            length = int(next(line.split(b":")[1] for line in head.split(b"\r\n")
+                              if line.lower().startswith(b"content-length")))
+            while len(body) < length:  # read the whole request so the reply is not a reset
+                body += connection.recv(65536)
+            connection.sendall(reply)
+        listener.close()
+
+    threading.Thread(target=serve, daemon=True).start()
+    return f"http://127.0.0.1:{listener.getsockname()[1]}/x"
+
+
+@pytest.mark.parametrize("reply", [
+    b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 500\r\n\r\n<html>",  # body cut short
+    b"garbage\r\n\r\n",                                                # not HTTP at all
+    b"",                                                                # closed without answer
+])
+def test_broken_answers_are_transient_not_exceptions(reply):
+    result = AggregateSender(_raw_server(reply), TOKEN, timeout=2).send(make_payload())
+    assert result.outcome is SendOutcome.TRANSIENT

@@ -224,3 +224,11 @@ def test_open_visit_is_closed_and_sent_at_the_end(env, tiny_clip):
     # visit 1 (1.7 s) ends exactly at 11:00:00 and the open visit 2 (1.9 s) is closed at the end
     assert hour_11["visit_count"] == 2
     assert hour_11["total_dwell_seconds"] == pytest.approx(3.6)
+
+
+def test_frame_times_follow_real_elapsed_time_across_a_clock_change(env, tiny_clip):
+    # Berlin goes back at 01:00 UTC. The clip starts 2 s before and runs 5 s: all of it
+    # is the local hour 2 (02:59:58 CEST .. 02:00:03 CET), never hour 3.
+    assert env.run(tiny_clip, start="2026-10-25T00:59:58Z",
+                   time_zone='time_zone = "Europe/Berlin"') == 0
+    assert {r["hour"] for r in env.payloads()[-1]["records"]} == {2}
