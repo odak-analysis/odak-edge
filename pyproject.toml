@@ -17,6 +17,7 @@ dependencies = [
     "jsonschema==4.26.0",
     "rfc3339-validator==0.1.4",
     "tzdata==2026.6",
+    "tomlkit==0.15.3",
 ]
 
 [project.optional-dependencies]

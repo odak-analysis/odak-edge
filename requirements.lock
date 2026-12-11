@@ -29,4 +29,5 @@ rfc3339-validator==0.1.4
 rpds-py==2026.9.1
 scipy==1.18.1
 six==1.17.0
+tomlkit==0.15.3
 tzdata==2026.6
