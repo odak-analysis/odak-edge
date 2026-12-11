@@ -61,13 +61,43 @@ url = "{url}"
 send_interval_seconds = 60
 """
 
+# Starts the analysis command after making it save the first frame, either as a
+# JPEG in the working folder or as a JPEG with a harmless name in the temporary folder.
+SAVE_ONE_FRAME = """
+import sys, tempfile
+from pathlib import Path
+import cv2
+import analysis.pipeline as pipeline
+
+how = sys.argv.pop(1)
+original = pipeline.EdgePipeline.process
+saved = []
+
+def process(self, frame):
+    if not saved:
+        if how == "jpeg-in-working-folder":
+            cv2.imwrite("frame.jpg", frame)
+        else:
+            ok, data = cv2.imencode(".jpg", frame)
+            (Path(tempfile.gettempdir()) / "cache.dat").write_bytes(data.tobytes())
+        saved.append(True)
+    return original(self, frame)
+
+pipeline.EdgePipeline.process = process
+from analysis import run
+sys.exit(run.main(sys.argv[1:]))
+"""
+
 # Starts the setup tool without a window: the OpenCV display calls are replaced and
 # the keys and clicks of a full setup (entrance, one aisle, save, quit) are played back.
+# With "save-preview" the replaced display call also saves the preview it was given.
 WINDOWLESS_SETUP = """
-import sys
+import sys, tempfile
+from pathlib import Path
 import cv2
 from setup_tool import draw_areas
 
+save_preview = sys.argv.pop(1) == "save-preview"
 actions = iter([
     (ord("e"), ()),
     (-1, ((4, 14), (60, 14), (30, 23))),
@@ -87,6 +117,8 @@ def wait_key(delay):
     return key
 
 def imshow(_name, image):
+    if save_preview and not shown:
+        cv2.imwrite(str(Path(tempfile.gettempdir()) / "preview.png"), image)
     shown.append(image.shape)
 
 cv2.namedWindow = lambda *args: None
@@ -196,9 +228,33 @@ def test_analysis_run_stores_no_image_or_video(sandbox, short_clip, aggregate_se
 
 def test_setup_tool_run_stores_no_image_or_video(sandbox, short_clip):
     settings, args = setup_command(sandbox, short_clip)
-    result = sandbox.run(["-c", WINDOWLESS_SETUP, *args], stdin="aisle-01\n")
+    result = sandbox.run(["-c", WINDOWLESS_SETUP, "show-only", *args], stdin="aisle-01\n")
     assert result.returncode == 0, result.stderr
     assert "previews shown" in result.stdout and "previews shown 0" not in result.stdout
     entrance, aisles = load_site_geometry(settings)  # the full setup was saved ...
     assert entrance is not None and [aisle.id for aisle in aisles] == ["aisle-01"]
     sandbox.assert_no_images(edited=(settings,))     # ... as settings text only
+
+
+# The checks above must fail when a frame is saved: these runs save one on purpose.
+
+@needs_model
+@pytest.mark.parametrize("how, reason", [
+    ("jpeg-in-working-folder", r"frame\.jpg: image or video extension"),
+    ("jpeg-with-harmless-name-in-temp", r"cache\.dat: content is a JPEG image"),
+])
+def test_check_fails_when_the_analysis_run_saves_one_frame(sandbox, short_clip,
+                                                           aggregate_server, how, reason):
+    args = analysis_command(sandbox, short_clip, aggregate_server.url)
+    result = sandbox.run(["-c", SAVE_ONE_FRAME, how, *args])
+    assert result.returncode == 0, result.stderr
+    with pytest.raises(AssertionError, match=reason):
+        sandbox.assert_no_images()
+
+
+def test_check_fails_when_the_setup_tool_saves_its_preview(sandbox, short_clip):
+    settings, args = setup_command(sandbox, short_clip)
+    result = sandbox.run(["-c", WINDOWLESS_SETUP, "save-preview", *args], stdin="aisle-01\n")
+    assert result.returncode == 0, result.stderr
+    with pytest.raises(AssertionError, match=r"preview\.png: image or video extension"):
+        sandbox.assert_no_images(edited=(settings,))
