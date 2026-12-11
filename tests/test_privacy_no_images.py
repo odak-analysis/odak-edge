@@ -1,4 +1,4 @@
-"""NFR-14 / PC-2 (ODK-63): an analysis run stores no image or video.
+"""NFR-14 / PC-2 (ODK-63): an analysis run and a setup tool run store no image or video.
 
 Each command runs in its own process, as it would from a terminal. The process gets
 its own empty working, temporary, cache and home folders, so every file it writes
@@ -7,9 +7,10 @@ there can be told apart from files of other programs. After the run:
 1. every file created or changed in those folders or in the repository is checked
    for image or video content, by its extension as well as its first bytes;
 2. as a second check, the folders are compared before and after the run: the
-   repository must be unchanged, and nothing may be written in the working folder.
+   repository must be unchanged, and the working folder may only hold the edited
+   setup file.
 
-The test input (clip and settings) is created before watching starts and
+The test input (clip and analysis settings) is created before watching starts and
 lies outside the watched folders. A file that is written and deleted again before
 the run ends is not seen here; the full NFR-14 test with an operating-system
 file-activity monitor is part of the acceptance evaluation.
@@ -23,6 +24,7 @@ import cv2
 import numpy as np
 import pytest
 
+from shared.config import load_site_geometry
 from tests.privacy_check import compare, find_images, snapshot
 
 REPO = Path(__file__).resolve().parents[1]
@@ -58,6 +60,46 @@ polygon = [[10, 25], [55, 25], [55, 45], [10, 45]]
 url = "{url}"
 send_interval_seconds = 60
 """
+
+# Starts the setup tool without a window: the OpenCV display calls are replaced and
+# the keys and clicks of a full setup (entrance, one aisle, save, quit) are played back.
+WINDOWLESS_SETUP = """
+import sys
+import cv2
+from setup_tool import draw_areas
+
+actions = iter([
+    (ord("e"), ()),
+    (-1, ((4, 14), (60, 14), (30, 23))),
+    (ord("a"), ()),
+    (13, ((10, 25), (50, 25), (50, 44), (10, 44))),
+    (ord("s"), ()),
+    (ord("q"), ()),
+])
+callbacks, shown = [], []
+
+def wait_key(delay):
+    if delay == 1:
+        return -1
+    key, clicks = next(actions)
+    for x, y in clicks:
+        callbacks[0](cv2.EVENT_LBUTTONDOWN, x, y, 0, None)
+    return key
+
+def imshow(_name, image):
+    shown.append(image.shape)
+
+cv2.namedWindow = lambda *args: None
+cv2.setMouseCallback = lambda _name, callback: callbacks.append(callback)
+cv2.imshow = imshow
+cv2.waitKey = wait_key
+cv2.getWindowProperty = lambda *args: 1
+cv2.destroyWindow = lambda *args: None
+code = draw_areas.main(sys.argv[1:])
+print(f"previews shown {len(shown)}")
+sys.exit(code)
+"""
+
 
 class Sandbox:
     """Own folders for one command run, and what the run wrote."""
@@ -136,6 +178,12 @@ def analysis_command(sandbox, clip, server_url):
             "--start-time", "2026-12-05T10:00:00"]
 
 
+def setup_command(sandbox, clip):
+    settings = sandbox.work / "edge.toml"  # edited by the tool, so it is watched too
+    settings.write_text('[store]\nid = "store-01"\n', encoding="utf-8")
+    return settings, ["--config", str(settings), "--input", str(clip), "--at-seconds", "0.5"]
+
+
 @needs_model
 def test_analysis_run_stores_no_image_or_video(sandbox, short_clip, aggregate_server):
     args = analysis_command(sandbox, short_clip, aggregate_server.url)
@@ -144,3 +192,13 @@ def test_analysis_run_stores_no_image_or_video(sandbox, short_clip, aggregate_se
     assert result.stdout.startswith(f"frames {FRAMES},")
     assert aggregate_server.received  # the run really went through to the end
     sandbox.assert_no_images()
+
+
+def test_setup_tool_run_stores_no_image_or_video(sandbox, short_clip):
+    settings, args = setup_command(sandbox, short_clip)
+    result = sandbox.run(["-c", WINDOWLESS_SETUP, *args], stdin="aisle-01\n")
+    assert result.returncode == 0, result.stderr
+    assert "previews shown" in result.stdout and "previews shown 0" not in result.stdout
+    entrance, aisles = load_site_geometry(settings)  # the full setup was saved ...
+    assert entrance is not None and [aisle.id for aisle in aisles] == ["aisle-01"]
+    sandbox.assert_no_images(edited=(settings,))     # ... as settings text only
