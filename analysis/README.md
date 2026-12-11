@@ -4,11 +4,11 @@ The analysis program. It reads the camera video inside the store and produces an
 
 ## Run person detection
 
-Run these commands in PowerShell from the repository root. If you already have the project environment from the root README (ODK-38, `requirements.lock`), skip setup. Otherwise install the same pinned versions:
+Run these commands in PowerShell from the repository root. If you already have the project environment from the [root README](../README.md#development-setup) (`requirements.lock`), skip setup. Otherwise create it:
 
 ```powershell
 py -3.13 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install numpy==2.5.5 opencv-python==4.14.0.94 onnxruntime==1.32.0
+.\.venv\Scripts\python.exe -m pip install -r requirements.lock
 ```
 
 The detection model is **RTMO-s Body7 (640 × 640)**. Download the [OpenMMLab ONNX archive](https://download.openmmlab.com/mmpose/v1/projects/rtmo/onnx_sdk/rtmo-s_8xb32-600e_body7-640x640-dac2bf74_20231211.zip) and extract its `end2end.onnx` file. Keep the model and the [ODK-43 test clips](https://hasat.atlassian.net/browse/ODK-43?focusedCommentId=10172) outside the repository, next to the repository folder:
@@ -23,7 +23,7 @@ odak-edge\
 Preview one frame of the crowded clip at 15 seconds. Replace the paths if you saved the files elsewhere.
 
 ```powershell
-.\.venv\Scripts\python.exe .\analysis\detect_people.py --input "..\data\clips\scene_080_camera_0782.mp4" --model "..\models\rtmo-s\end2end.onnx" --start-seconds 15 --max-frames 1
+.\.venv\Scripts\python.exe -m analysis.detect_people --input "..\data\clips\scene_080_camera_0782.mp4" --model "..\models\rtmo-s\end2end.onnx" --start-seconds 15 --max-frames 1
 ```
 
 Green boxes surround detected people. The label is the box confidence. Red dots show keypoints with confidence at least 0.5. Press any key to close a single-frame preview, or **Q** or **Esc** to stop a longer preview.
@@ -38,7 +38,7 @@ The script processes video frames in memory.
 ## Run the test
 
 ```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe -m pytest tests/test_detect_people.py -v
 ```
 
 The test checks the JSON output for a detected person and an empty frame. It uses simulated model output so it can run without video files or model weights.
@@ -98,6 +98,7 @@ Press **Q** or **Esc** to stop. Use `--start-seconds` to start later in the vide
 ```toml
 [store]
 id = "store-01"                    # store code assigned on the server (ODK-51)
+time_zone = "Europe/Istanbul"      # store time zone; required by analysis.run (ODK-53)
 
 [entrance]
 line = [[700, 820], [1250, 820]]   # the counting line: two points
@@ -106,7 +107,7 @@ dead_band = 10                     # optional, pixels; 10 if left out
 confirm_frames = 3                 # optional, observations in a row; 3 if left out
 ```
 
-All coordinates are pixels of the original video frame. There is one entrance line. Until the setup tool can draw it (SoW SF1.7, Table 5; FR-37, Table 13; ODK-62), enter the points by hand.
+All coordinates are pixels of the original video frame. There is one entrance line. Draw the line and the aisle areas with the setup tool ([`setup_tool/README.md`](../setup_tool/README.md), ODK-62) instead of entering the points by hand.
 
 ### Rules
 
