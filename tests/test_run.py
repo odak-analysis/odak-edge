@@ -159,7 +159,8 @@ def test_permanent_error_stops_the_run_with_exit_3(env, tiny_clip, capsys, statu
     assert len(env.payloads()) == 1
     seen = capsys.readouterr()
     assert str(status) in seen.err and "No." in seen.err
-    assert seen.out.startswith("frames 5,")
+    # The visit still open at the stop is not closed: nothing after the refusal is sent.
+    assert seen.out.splitlines() == ["frames 5, entries 0, aisle visits 0, sends 0/1"]
 
 
 def test_redirect_stops_the_run_with_exit_3(env, tiny_clip):

@@ -110,7 +110,8 @@ def _run(args: argparse.Namespace) -> int:
                     if sends.send().outcome is SendOutcome.PERMANENT:
                         refused = True
                         break
-            totals.add_visits(dwell_counter.finish())
+            if not refused:  # nothing more is sent, so do not count visits closed after the stop
+                totals.add_visits(dwell_counter.finish())
         except KeyboardInterrupt:
             interrupted = True
         except Exception as error:  # noqa: BLE001 - reported, then what was measured is sent
