@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ODAK aggregate payload v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "store_id", "sent_at", "records"],
+  "properties": {
+    "version": { "type": "integer", "const": 1 },
+    "store_id": { "$ref": "#/$defs/code" },
+    "sent_at": { "type": "string", "format": "date-time" },
+    "records": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          { "$ref": "#/$defs/entry" },
+          { "$ref": "#/$defs/aisle" }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "code": { "type": "string", "minLength": 1 },
+    "date": { "type": "string", "format": "date" },
+    "hour": { "type": "integer", "minimum": 0, "maximum": 23 },
+    "count": { "type": "integer", "minimum": 0 },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["date", "hour", "entry_count"],
+      "properties": {
+        "date": { "$ref": "#/$defs/date" },
+        "hour": { "$ref": "#/$defs/hour" },
+        "entry_count": { "$ref": "#/$defs/count" }
+      }
+    },
+    "aisle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["date", "hour", "aisle_id", "visit_count", "total_dwell_seconds"],
+      "properties": {
+        "date": { "$ref": "#/$defs/date" },
+        "hour": { "$ref": "#/$defs/hour" },
+        "aisle_id": { "$ref": "#/$defs/code" },
+        "visit_count": { "$ref": "#/$defs/count" },
+        "total_dwell_seconds": { "type": "number", "minimum": 0 }
+      },
+      "if": { "properties": { "visit_count": { "const": 0 } } },
+      "then": { "properties": { "total_dwell_seconds": { "const": 0 } } }
+    }
+  }
+}

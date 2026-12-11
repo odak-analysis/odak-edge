@@ -124,3 +124,23 @@ def test_load_aisles_and_custom_tolerance(tmp_path):
 def test_rejects_bad_dwell_settings(tmp_path, extra, message):
     with pytest.raises(ValueError, match=message):
         load_site_config(write(tmp_path, STORE + ENTRANCE + extra))
+
+
+def test_store_time_zone_is_read(tmp_path):
+    text = '[store]\nid = "store-01"\ntime_zone = "Europe/Istanbul"\n' + ENTRANCE
+    assert load_site_config(write(tmp_path, text)).time_zone == "Europe/Istanbul"
+
+
+def test_store_time_zone_is_optional(tmp_path):
+    assert load_site_config(write(tmp_path, STORE + ENTRANCE)).time_zone is None
+
+
+@pytest.mark.parametrize("value", ['"Mars/Olympus"', '""', "3"])
+def test_invalid_store_time_zone_is_rejected(tmp_path, value):
+    text = f'[store]\nid = "store-01"\ntime_zone = {value}\n' + ENTRANCE
+    with pytest.raises(ValueError, match="time zone"):
+        load_site_config(write(tmp_path, text))
+
+
+def test_example_config_has_time_zone():
+    assert load_site_config(EXAMPLE).time_zone == "Europe/Istanbul"

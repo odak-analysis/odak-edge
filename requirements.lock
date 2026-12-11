@@ -1,6 +1,7 @@
 # Exact versions of every package in the odak-edge environment (Python 3.13).
 # Generated from pyproject.toml; do not edit by hand. See README.md > "Add or update a dependency".
 # Tested on Windows 11 and Linux (python:3.13-slim) on 28.11.2026.
+attrs==26.1.0
 colorama==0.4.6
 contourpy==1.4.0
 cycler==0.12.1
@@ -8,6 +9,8 @@ filterpy==2.0.0
 flatbuffers==25.12.19
 fonttools==4.69.1
 iniconfig==2.3.1
+jsonschema==4.26.0
+jsonschema-specifications==2025.9.1
 kiwisolver==1.5.1
 matplotlib==3.11.2
 numpy==2.5.5
@@ -21,6 +24,10 @@ Pygments==2.21.0
 pyparsing==3.3.3
 pytest==9.2.0
 python-dateutil==4.0.0
+referencing==0.37.0
+rfc3339-validator==0.1.4
+rpds-py==2026.9.1
 scipy==1.18.1
+six==1.17.0
 tomlkit==0.15.3
 tzdata==2026.6

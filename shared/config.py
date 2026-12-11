@@ -14,13 +14,14 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .geometry import Point, cross, is_simple_polygon
 
 DEFAULT_DEAD_BAND = 10.0
 DEFAULT_CONFIRM_FRAMES = 3
 DEFAULT_VISIT_GAP_SECONDS = 1.5
-_STORE_KEYS = frozenset({"id"})
+_STORE_KEYS = frozenset({"id", "time_zone"})
 _ENTRANCE_KEYS = frozenset({"line", "inside", "dead_band", "confirm_frames"})
 _AISLE_KEYS = frozenset({"id", "polygon", "coordinate_space"})
 _DWELL_KEYS = frozenset({"visit_gap_seconds"})
@@ -111,11 +112,17 @@ class SiteConfig:
     entrance: CountingLine
     aisles: tuple[AisleArea, ...] = ()
     visit_gap_seconds: float = DEFAULT_VISIT_GAP_SECONDS
+    time_zone: str | None = None  # IANA name; dates and hours of the totals are in this zone
 
     def __post_init__(self) -> None:
         # The server assigns the code; the payload uses the same one (ODK-51).
         if not isinstance(self.store_id, str) or not self.store_id:
             raise ValueError(f"store id must be a non-empty string, got {self.store_id!r}")
+        if self.time_zone is not None:
+            try:
+                ZoneInfo(self.time_zone)
+            except (ValueError, TypeError, ZoneInfoNotFoundError):
+                raise ValueError(f"unknown time zone: {self.time_zone!r}") from None
         object.__setattr__(self, "aisles", _unique_aisles(tuple(self.aisles)))
         object.__setattr__(self, "visit_gap_seconds",
                            _number(self.visit_gap_seconds, "dwell visit_gap_seconds"))
@@ -166,7 +173,8 @@ def site_config_from_mapping(data: Mapping[str, Any]) -> SiteConfig:
     store = _table(data, "store", _STORE_KEYS, ("id",))
     entrance = _counting_line(data)
     dwell = _table(data, "dwell", _DWELL_KEYS) if "dwell" in data else {}
-    return SiteConfig(store_id=store["id"], entrance=entrance, aisles=_aisle_areas(data), **dwell)
+    return SiteConfig(store_id=store["id"], entrance=entrance, aisles=_aisle_areas(data),
+                      time_zone=store.get("time_zone"), **dwell)
 
 
 def load_site_config(path: Path) -> SiteConfig:
