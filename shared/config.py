@@ -116,10 +116,7 @@ class SiteConfig:
         # The server assigns the code; the payload uses the same one (ODK-51).
         if not isinstance(self.store_id, str) or not self.store_id:
             raise ValueError(f"store id must be a non-empty string, got {self.store_id!r}")
-        aisles = tuple(self.aisles)
-        if len({aisle.id for aisle in aisles}) != len(aisles):
-            raise ValueError("aisle ids must be unique")
-        object.__setattr__(self, "aisles", aisles)
+        object.__setattr__(self, "aisles", _unique_aisles(tuple(self.aisles)))
         object.__setattr__(self, "visit_gap_seconds",
                            _number(self.visit_gap_seconds, "dwell visit_gap_seconds"))
 
@@ -143,19 +140,45 @@ def _settings(table: Mapping[str, Any], name: str, known: frozenset[str],
     return table
 
 
-def load_site_config(path: Path) -> SiteConfig:
-    """Read [store], [entrance], and optional [dwell] and [[aisles]] settings."""
-    with open(path, "rb") as f:
-        data = tomllib.load(f)
-    store = _table(data, "store", _STORE_KEYS, ("id",))
-    entrance = _table(data, "entrance", _ENTRANCE_KEYS, ("line", "inside"))
-    dwell = _table(data, "dwell", _DWELL_KEYS) if "dwell" in data else {}
+def _unique_aisles(aisles: tuple[AisleArea, ...]) -> tuple[AisleArea, ...]:
+    if len({aisle.id for aisle in aisles}) != len(aisles):
+        raise ValueError("aisle ids must be unique")
+    return aisles
+
+
+def _aisle_areas(data: Mapping[str, Any]) -> tuple[AisleArea, ...]:
     rows = data.get("aisles", [])
     if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
         raise ValueError("aisles must be an array of [[aisles]] tables")
-    aisles = tuple(
+    return tuple(
         AisleArea(**_settings(row, f"aisles[{i}]", _AISLE_KEYS, ("id", "polygon")))
         for i, row in enumerate(rows, start=1)
     )
-    return SiteConfig(store_id=store["id"], entrance=CountingLine(**entrance),
-                      aisles=aisles, **dwell)
+
+
+def _counting_line(data: Mapping[str, Any]) -> CountingLine:
+    entrance = _table(data, "entrance", _ENTRANCE_KEYS, ("line", "inside"))
+    return CountingLine(**entrance)
+
+
+def site_config_from_mapping(data: Mapping[str, Any]) -> SiteConfig:
+    """Validate the settings used by entry counting and aisle dwell."""
+    store = _table(data, "store", _STORE_KEYS, ("id",))
+    entrance = _counting_line(data)
+    dwell = _table(data, "dwell", _DWELL_KEYS) if "dwell" in data else {}
+    return SiteConfig(store_id=store["id"], entrance=entrance, aisles=_aisle_areas(data), **dwell)
+
+
+def load_site_config(path: Path) -> SiteConfig:
+    """Read [store], [entrance], and optional [dwell] and [[aisles]] settings."""
+    with open(path, "rb") as f:
+        return site_config_from_mapping(tomllib.load(f))
+
+
+def load_site_geometry(path: Path) -> tuple[CountingLine | None, tuple[AisleArea, ...]]:
+    """Read existing drawing geometry, including a site with no entrance drawn yet."""
+    with open(path, "rb") as f:
+        data = tomllib.load(f)
+    aisles = _unique_aisles(_aisle_areas(data))
+    entrance = _counting_line(data) if "entrance" in data else None
+    return entrance, aisles
