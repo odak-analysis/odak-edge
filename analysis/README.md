@@ -137,7 +137,7 @@ The model path in a copied configuration is relative to the copy. `--show` opens
 
 ## Aisle dwell time
 
-Add `[dwell]` and one `[[aisles]]` table per aisle to the same edge TOML file used for entry counting. Each aisle has a unique ID and a floor polygon. List the vertices in order around the floor area in pixels of the original video frame. The polygon closes automatically. `frame_pixels` is the default coordinate space.
+Add `[dwell]` and one `[[aisles]]` table per aisle to the same edge TOML file used for entry counting. Each aisle has a unique ID and a floor polygon. List the vertices in order around the floor area in pixels of the original video frame. The polygon closes automatically. `frame_pixels` is the default coordinate space. Draw the polygons with the setup tool ([`setup_tool/README.md`](../setup_tool/README.md), ODK-62) instead of entering the points by hand.
 
 ```toml
 [dwell]

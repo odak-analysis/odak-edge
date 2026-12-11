@@ -4,13 +4,13 @@ Tests for the analysis program, the setup tool and the shared code.
 
 `test_environment.py` checks that the environment is set up correctly (Python version and core packages).
 
-Run all tests from the repository root, with the virtual environment active and the project installed (see Setup in the main README):
+Run all tests from the repository root, with the virtual environment active (see [Development setup](../README.md#development-setup) in the main README):
 
 ```
-pytest
+python -m pytest
 ```
 
-Run one file, for example the tracker tests: `pytest tests/tracking/test_tracker.py -v`.
+Run one file, for example the tracker tests: `python -m pytest tests/tracking/test_config.py -v`.
 
 ## Sprint 4 test clips
 
