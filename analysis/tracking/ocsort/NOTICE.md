@@ -15,3 +15,4 @@ Technology Stack, Table 5 and Table 20: OC-SORT is the chosen tracker algorithm 
 
 - OC-SORT's Kalman filter needs the `filterpy` package, which is listed in `pyproject.toml`.
 - `__init__.py` and this file are written by the ODAK team. All other files here are the original source.
+- Known warning: on Python 3.12 and later, the first import of `ocsort.py` prints `SyntaxWarning: invalid escape sequence '\D'` for a docstring (line 124). It is harmless and changes nothing at run time. The file is left unchanged on purpose, so that it stays identical to the upstream commit (ODK-64).
