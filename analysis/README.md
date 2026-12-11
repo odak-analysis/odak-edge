@@ -166,7 +166,7 @@ The command reports end times relative to the start of the video and processes f
 
 ```powershell
 $env:ODAK_EDGE_TOKEN = "<the store's edge token>"
-.\.venv\Scripts\python.exe -m analysis.run --config ..\edge.local.toml --input "..\data\clips\mockstore_s5_20261205.mp4" --start-time 2026-12-05T14:30:00 --runtime gpu
+.\.venv\Scripts\python.exe -m analysis.run --config ..\edge.local.toml --input "..\data\clips\mockstore_s5_20261202.mp4" --start-time 2026-12-02T12:20:00 --runtime gpu
 ```
 
 `--start-time` is the time at which the video started. Without an offset it is read as store time; with an offset (`2026-12-05T11:30:00Z`) it is converted to store time. The time of each frame is the start time plus its position in the video. Dates and hours in the payloads are store local time.
