@@ -23,10 +23,10 @@ pytest tests/test_privacy_no_images.py -v
 How it works:
 
 - Each command runs in its own process on a short generated clip, against a local test server. The setup tool runs without a window: the OpenCV display calls are replaced and the keys and clicks of a full setup are played back.
-- The process gets its own empty working, temporary, cache and home folders (through `TEMP`, `TMP`, `TMPDIR`, `XDG_CACHE_HOME`, `LOCALAPPDATA`, `APPDATA`, `HOME` and `USERPROFILE`). The clip and the settings are made before the run, outside these folders.
+- The process gets its own empty working, temporary, cache and home folders (through `TEMP`, `TMP`, `TMPDIR`, `XDG_CACHE_HOME`, `LOCALAPPDATA`, `APPDATA`, `HOME` and `USERPROFILE`). The clip and the settings are made before the run in an input folder, which is watched too: a file written beside the clip is checked like any other.
 - Every file created or changed in these folders or in the repository is checked for image or video content, by its extension and by its first bytes (`privacy_check.py`), so a frame saved under a harmless name is found too.
 - As a second check, the folders are compared before and after the run: the repository must be unchanged, and the working folder may only hold the edited setup file.
-- Three runs save a frame on purpose (a JPEG in the working folder, a JPEG named `cache.dat` in the temporary folder, the setup preview as PNG) and confirm that the check catches each one.
+- Four runs save a frame on purpose (a JPEG in the working folder, a JPEG named `cache.dat` in the temporary folder, the setup preview as PNG, a PNG beside the input clip) and confirm that the check catches each one.
 
 The analysis runs need the RTMO model at `../models/rtmo-s/end2end.onnx`, next to the repository folder (see the model download in `analysis/README.md`). Without it, those three tests are skipped with the reason "model weights are kept outside the repository"; the setup tool tests still run. The test runs on Windows and Linux.
 

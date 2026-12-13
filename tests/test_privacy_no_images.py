@@ -10,10 +10,12 @@ there can be told apart from files of other programs. After the run:
    repository must be unchanged, and the working folder may only hold the edited
    setup file.
 
-The test input (clip and analysis settings) is created before watching starts and
-lies outside the watched folders. A file that is written and deleted again before
-the run ends is not seen here; the full NFR-14 test with an operating-system
-file-activity monitor is part of the acceptance evaluation.
+The test input (clip and analysis settings) is created before watching starts. Its
+folder is watched too: the input files are already there and stay unchanged, so only
+a file written beside them, such as a frame saved next to the clip, shows up. A file
+that is written and deleted again before the run ends, or written outside the watched
+folders, is not seen here; the full NFR-14 test with an operating-system file-activity
+monitor is part of the acceptance evaluation.
 """
 import os
 import subprocess
@@ -137,18 +139,18 @@ class Sandbox:
     """Own folders for one command run, and what the run wrote."""
 
     def __init__(self, tmp_path: Path):
-        self.input = tmp_path / "input"   # test input, not watched
+        self.input = tmp_path / "input"   # test input, made before watching starts
         self.work = tmp_path / "work"
         self.temp = tmp_path / "temp"
         self.cache = tmp_path / "cache"
         self.home = tmp_path / "home"
-        for folder in (self.input, *self.watched, self.cache / "local", self.cache / "roaming"):
+        for folder in (*self.watched, self.cache / "local", self.cache / "roaming"):
             folder.mkdir(parents=True, exist_ok=True)
         self.changes = self.repo_changes = None
 
     @property
     def watched(self) -> tuple[Path, ...]:
-        return self.work, self.temp, self.cache, self.home
+        return self.input, self.work, self.temp, self.cache, self.home
 
     def _environment(self) -> dict[str, str]:
         env = dict(os.environ)
@@ -258,3 +260,12 @@ def test_check_fails_when_the_setup_tool_saves_its_preview(sandbox, short_clip):
     assert result.returncode == 0, result.stderr
     with pytest.raises(AssertionError, match=r"preview\.png: image or video extension"):
         sandbox.assert_no_images(edited=(settings,))
+
+
+def test_check_fails_when_a_frame_is_saved_beside_the_input_clip(sandbox, short_clip):
+    beside = short_clip.with_name("short.png")
+    save = f"import cv2, numpy as np; cv2.imwrite(r'{beside}', np.zeros((48, 64, 3), np.uint8))"
+    result = sandbox.run(["-c", save])
+    assert result.returncode == 0, result.stderr
+    with pytest.raises(AssertionError, match=r"short\.png: image or video extension"):
+        sandbox.assert_no_images()
