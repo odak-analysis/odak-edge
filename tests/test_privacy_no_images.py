@@ -134,6 +134,17 @@ print(f"previews shown {len(shown)}")
 sys.exit(code)
 """
 
+# Saves one frame as a PNG at the path given as the first argument.
+SAVE_FRAME_AT = """
+import sys
+from pathlib import Path
+import cv2
+import numpy as np
+
+ok, data = cv2.imencode(".png", np.zeros((48, 64, 3), np.uint8))
+Path(sys.argv[1]).write_bytes(data.tobytes())
+"""
+
 
 class Sandbox:
     """Own folders for one command run, and what the run wrote."""
@@ -263,9 +274,7 @@ def test_check_fails_when_the_setup_tool_saves_its_preview(sandbox, short_clip):
 
 
 def test_check_fails_when_a_frame_is_saved_beside_the_input_clip(sandbox, short_clip):
-    beside = short_clip.with_name("short.png")
-    save = f"import cv2, numpy as np; cv2.imwrite(r'{beside}', np.zeros((48, 64, 3), np.uint8))"
-    result = sandbox.run(["-c", save])
+    result = sandbox.run(["-c", SAVE_FRAME_AT, str(short_clip.with_name("short.png"))])
     assert result.returncode == 0, result.stderr
     with pytest.raises(AssertionError, match=r"short\.png: image or video extension"):
         sandbox.assert_no_images()
