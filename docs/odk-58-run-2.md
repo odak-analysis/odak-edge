@@ -9,7 +9,7 @@ The camera moved during the recording. From about 01:00 on, the picture is shift
 Run 2 changes two things:
 
 - The `[entrance]` and `[[aisles]]` blocks in the edge configuration are the ones drawn by the person who counted by hand: entrance line `[[1046, 704], [1378, 721]]` with the inward point `[1191, 770]`, and one aisle polygon of ten points for `aisle-1`. Everything else in the configuration is as in run 1.
-- The three commands run through `stabilized.py`, a script kept outside the repository. It aligns every frame to the frame at second 10 in memory (ORB features and a RANSAC homography) before the edge reads it. All 15000 frames found a match. The edge code is unchanged.
+- The three commands run through [`tools/stabilized.py`](../tools/stabilized.py), the script of the person who counted by hand (for example `python tools\stabilized.py analysis.run --config ... --input ... --runtime gpu`, from the repository root). It aligns every frame to the frame at second 10 in memory (ORB features and a RANSAC homography) before the edge reads it. All 15000 frames found a match. The edge code is unchanged.
 
 **The stabilization is a workaround for this test recording, not part of the product.** The edge in a store has no such step. The lesson for the next recording is a camera that does not move.
 
