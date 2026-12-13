@@ -27,9 +27,18 @@ The manual counts of ODK-57 are 27 entries, 12 aisle visits and an average dwell
 
 Run 1 counted 21 entries, 36 aisle visits and an average dwell time of 2.7 seconds. Run 2 counted 26 entries, 19 aisle visits and an average dwell time of 7.1 seconds.
 
-**Entries.** The edge counted one entry fewer than the manual count. In the two windows that the person who counted by hand checked, the result matches: 3 entries between 04:30 and 05:20 (at 04:35.5, 04:36.5 and 04:58.8) and 3 between 06:34 and 06:52 (at 06:37.1, 06:41.6 and 06:47.6). In run 1 the second window had 1. The remaining difference lies outside these two windows. Only the totals of the manual count are available here, so I cannot say which entry is missing.
+**Entries.** The edge counted one entry fewer than the manual count. In the two windows that the person who counted by hand checked, the result matches: 3 entries between 04:30 and 05:20 (at 04:35.5, 04:36.5 and 04:58.8) and 3 between 06:34 and 06:52 (at 06:37.1, 06:41.6 and 06:47.6). These are the manual entries E12, E13, E14 and E20, E21, E22 of [`ground-truth/mockstore_s5_20261202.csv`](../ground-truth/mockstore_s5_20261202.csv), which lists every manual entry and visit with its time. In run 1 the second window had 1. The remaining difference lies outside these two windows. The edge's full list of entry times is not in this note, so the missing entry is not located yet.
 
-**Aisle visits and dwell time.** Both are better than in run 1 but still far from the manual values. The list of the 19 visits shows signs of split visits: two visits that end at 418.80 s and 418.88 s, and three pairs that end 1 to 2 seconds apart (249.68 and 251.44 s, 312.72 and 314.24 s, 369.08 and 370.56 s). Two visits last only 0.04 seconds. If these pairs were one visit each, about 15 visits would remain, still more than 12. This agrees with the first guess of the run 1 note (a visit is split when the tracker loses a person). It is not proven: it needs a check of the video at these times. The second guess of the run 1 note (the aisle area differs from what "reaches the table" meant in the manual count) is not excluded either. The camera movement is therefore not the main cause of this difference.
+**Aisle visits and dwell time.** Both are better than in run 1 but still far from the manual values. The list of the 19 visits has visits that end close together. Compared with the manual list in `ground-truth/mockstore_s5_20261202.csv`:
+
+| Edge visits end at | Video time | Manual list at that time | Reading |
+|---|---|---|---|
+| 249.68 s and 251.44 s | 04:09.7 and 04:11.4 | V5 (P1) and V6 (P2) end at 04:12 and 04:15; the two people are at the table together | two people, not a split |
+| 312.72 s and 314.24 s | 05:12.7 and 05:14.2 | V7 (P3) and V8 (P1) both end at 05:13 | two people, not a split |
+| 369.08 s and 370.56 s | 06:09.1 and 06:10.6 | V10 (P4) alone, 06:00 to 06:20 | possible split |
+| 418.80 s and 418.88 s | 06:58.8 | V11 (P1) alone, 06:51 to 06:59; one of the two visits lasts 0.04 s | possible split |
+
+Two visits last only 0.04 seconds. If the two possible splits were one visit each, about 17 visits would remain, still more than 12. A short gap only joins observations of the same track ID (`analysis/dwell.py`, test `test_new_track_number_starts_new_visit_even_during_a_short_gap`), so a person who gets a new track ID after a loss starts a new visit. This is probably the cause of the possible splits, as the first guess of the run 1 note says. It is not proven: it needs a check of the video at these times. The second guess of the run 1 note (the aisle area differs from what "reaches the table" meant in the manual count) is not excluded either. The camera movement is therefore not the main cause of this difference.
 
 ## Checks
 
@@ -41,5 +50,5 @@ Run 1 counted 21 entries, 36 aisle visits and an average dwell time of 2.7 secon
 - The stabilization is a workaround, see above.
 - `analysis.run` ended with exit code `-1073741819` (a Windows access violation) after it had printed its totals and finished the 31 sends. `analysis.print_entries` and `analysis.print_dwell` ended with exit code 0 on the same input and configuration. The cause of the crash is not known and was not investigated. Bug: [ODK-67](https://hasat.atlassian.net/browse/ODK-67).
 - `requirements.lock` and `pyproject.toml` pin the CPU package `onnxruntime`. Installing from them next to `onnxruntime-gpu` removes the CUDA provider, and the edge then refuses `--runtime gpu`. The run used an environment with `onnxruntime-gpu` only. Bug: [ODK-68](https://hasat.atlassian.net/browse/ODK-68).
-- The aisle visits are probably split when the tracker loses a person, see above. Bug: [ODK-66](https://hasat.atlassian.net/browse/ODK-66).
-- The manual counts exist only as totals. A comparison per event needs the list of the manual entries and visits with times.
+- Some aisle visits are probably split when a person gets a new track ID, see above. Bug: [ODK-66](https://hasat.atlassian.net/browse/ODK-66).
+- The manual entries and visits are listed with their times in `ground-truth/mockstore_s5_20261202.csv`. A full comparison per event also needs the edge's list of entries and visits with times, which is not in this note.
