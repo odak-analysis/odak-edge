@@ -54,6 +54,35 @@ def test_a_saved_array_archive_is_found_by_content(tmp_path, save):
     assert "NumPy array archive" in check_file(tmp_path / "cache.dat").reason
 
 
+# First bytes of files written with FFmpeg (H.264, H.265, MPEG-TS, WMV) and Pillow (ICO).
+# OpenCV cannot write these formats, so the start of a real file stands in for one.
+_TS_PACKET = bytes.fromhex("474011100042f025") + bytes(180)
+
+
+@pytest.mark.parametrize("head, kind", [
+    (bytes.fromhex("000000016764000aacd9447a1000000300100000030140f12259600000000168ebe3cb22c0"),
+     "H.264 video stream"),
+    (bytes.fromhex("0000000140010c01ffff01600000030090000003000003001e9598090000000142010101"),
+     "H.265 video stream"),
+    (_TS_PACKET * 3, "MPEG-TS video"),
+    (bytes.fromhex("3026b2758e66cf11a6d900aa0062ce6c") + bytes(32), "ASF/WMV video"),
+    (bytes.fromhex("000001000400100c000000002000530000004600"), "ICO image"),
+], ids=["h264", "h265", "ts", "wmv", "ico"])
+def test_other_listed_formats_are_found_by_content(tmp_path, head, kind):
+    (tmp_path / "frame.dat").write_bytes(head)
+    assert check_file(tmp_path / "frame.dat").reason == f"content is a {kind}"
+
+
+@pytest.mark.parametrize("content", [
+    (1).to_bytes(4, "big") + bytes(60),          # a big-endian count of 1, then zeros
+    b"G" + b"x" * 600,                            # text starting with G
+    _TS_PACKET * 2,                               # two packets are too few to tell
+], ids=["big-endian-one", "text-starting-with-G", "two-ts-packets"])
+def test_look_alike_starts_pass(tmp_path, content):
+    (tmp_path / "file.dat").write_bytes(content)
+    assert check_file(tmp_path / "file.dat") is None
+
+
 def test_an_ordinary_zip_archive_passes(tmp_path):
     with zipfile.ZipFile(tmp_path / "logs.dat", "w", zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("run.txt", "frames 10, entries 0\n")

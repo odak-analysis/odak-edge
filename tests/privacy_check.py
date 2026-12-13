@@ -22,6 +22,26 @@ IMAGE_VIDEO_EXTENSIONS = frozenset({
 
 _RIFF_KINDS = {b"WEBP": "WebP image", b"AVI ": "AVI video"}
 _ISO_BOXES = (b"ftyp", b"moov", b"mdat", b"wide")
+_ASF_HEADER = bytes.fromhex("3026b2758e66cf11a6d900aa0062ce6c")
+_TS_PACKET_SIZE = 188
+HEAD_SIZE = 3 * _TS_PACKET_SIZE  # enough to see three MPEG-TS sync bytes
+
+
+def _video_stream(head: bytes) -> str | None:
+    """Name a raw H.264 or H.265 stream: a start code, a stream setup unit, then another start code."""
+    for start in (b"\x00\x00\x00\x01", b"\x00\x00\x01"):
+        if head.startswith(start):
+            unit = head[len(start):len(start) + 2]
+            break
+    else:
+        return None
+    if len(unit) < 2 or unit[0] & 0x80 or b"\x00\x00\x01" not in head[len(start) + 1:]:
+        return None
+    if (unit[0] >> 1) & 0x3F in (32, 33, 34, 35, 39) and unit[1] == 0x01:
+        return "H.265 video stream"  # parameter sets, delimiter or extra info first
+    if unit[0] & 0x1F in (5, 6, 7, 9):
+        return "H.264 video stream"  # key frame, extra info, parameter set or delimiter first
+    return None
 
 
 def detect_format(head: bytes, size: int) -> str | None:
@@ -60,7 +80,14 @@ def detect_format(head: bytes, size: int) -> str | None:
         return "MPEG video"
     if head.startswith(b"\x93NUMPY"):
         return "NumPy array"
-    return None
+    if head.startswith(_ASF_HEADER):
+        return "ASF/WMV video"
+    if len(head) >= HEAD_SIZE and all(head[i] == 0x47 for i in range(0, HEAD_SIZE, _TS_PACKET_SIZE)):
+        return "MPEG-TS video"
+    if (head.startswith(b"\x00\x00\x01\x00") and len(head) >= 10
+            and int.from_bytes(head[4:6], "little") > 0 and head[9] == 0):
+        return "ICO image"
+    return _video_stream(head)
 
 
 def is_numpy_archive(path: Path) -> bool:
@@ -88,7 +115,7 @@ def check_file(path: Path) -> Finding | None:
         return Finding(path, f"image or video extension {path.suffix}")
     try:
         with open(path, "rb") as f:
-            head = f.read(32)
+            head = f.read(HEAD_SIZE)
         size = path.stat().st_size
     except OSError as error:  # a file we cannot read cannot be cleared either
         return Finding(path, f"could not be read: {error}")
