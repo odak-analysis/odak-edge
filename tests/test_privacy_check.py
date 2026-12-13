@@ -1,5 +1,7 @@
 """The image and video checker used by the privacy test (ODK-63)."""
 
+import zipfile
+
 import cv2
 import numpy as np
 import pytest
@@ -43,6 +45,19 @@ def test_a_saved_array_is_found_by_content(tmp_path):
     with open(tmp_path / "frame.bin", "wb") as f:
         np.save(f, FRAME)
     assert "NumPy" in check_file(tmp_path / "frame.bin").reason
+
+
+@pytest.mark.parametrize("save", [np.savez, np.savez_compressed])
+def test_a_saved_array_archive_is_found_by_content(tmp_path, save):
+    with open(tmp_path / "cache.dat", "wb") as f:
+        save(f, frame=FRAME)
+    assert "NumPy array archive" in check_file(tmp_path / "cache.dat").reason
+
+
+def test_an_ordinary_zip_archive_passes(tmp_path):
+    with zipfile.ZipFile(tmp_path / "logs.dat", "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("run.txt", "frames 10, entries 0\n")
+    assert check_file(tmp_path / "logs.dat") is None
 
 
 @pytest.mark.parametrize("name", ["frame.JPG", "x.mkv", "dump.npy", "still.heic"])

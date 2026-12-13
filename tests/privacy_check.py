@@ -6,6 +6,7 @@ still found.
 """
 from __future__ import annotations
 
+import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -62,6 +63,15 @@ def detect_format(head: bytes, size: int) -> str | None:
     return None
 
 
+def is_numpy_archive(path: Path) -> bool:
+    """Whether ``path`` is a ZIP archive holding NumPy arrays (``np.savez``), whatever its name."""
+    try:
+        with zipfile.ZipFile(path) as archive:
+            return any(name.endswith(".npy") for name in archive.namelist())
+    except (zipfile.BadZipFile, OSError):
+        return False
+
+
 @dataclass(frozen=True)
 class Finding:
     path: Path
@@ -83,6 +93,8 @@ def check_file(path: Path) -> Finding | None:
     except OSError as error:  # a file we cannot read cannot be cleared either
         return Finding(path, f"could not be read: {error}")
     kind = detect_format(head, size)
+    if kind is None and head.startswith(b"PK\x03\x04") and is_numpy_archive(path):
+        kind = "NumPy array archive"
     return Finding(path, f"content is a {kind}") if kind else None
 
 

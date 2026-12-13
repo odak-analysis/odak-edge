@@ -30,7 +30,7 @@ How it works:
 
 The analysis runs need the RTMO model at `../models/rtmo-s/end2end.onnx`, next to the repository folder (see the model download in `analysis/README.md`). Without it, those three tests are skipped with the reason "model weights are kept outside the repository"; the setup tool tests still run. The test runs on Windows and Linux.
 
-Limits: a file written and deleted again before the run ends, or a file written to a fixed path outside the watched folders, is not seen. The full NFR-14 test with an operating-system file-activity monitor over all folders and a 10-minute run belongs to the acceptance evaluation.
+Limits: a file written and deleted again before the run ends, or a file written to a fixed path outside the watched folders, is not seen. Raw pixel bytes without a file format (for example `frame.tobytes()`) cannot be told apart from other data by their content. The full NFR-14 test with an operating-system file-activity monitor over all folders and a 10-minute run belongs to the acceptance evaluation.
 
 ## Sprint 4 test clips
 
