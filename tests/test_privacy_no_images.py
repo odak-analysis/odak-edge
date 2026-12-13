@@ -120,7 +120,8 @@ def wait_key(delay):
 
 def imshow(_name, image):
     if save_preview and not shown:
-        cv2.imwrite(str(Path(tempfile.gettempdir()) / "preview.png"), image)
+        ok, data = cv2.imencode(".png", image)  # imwrite cannot write to non-ASCII paths on Windows
+        (Path(tempfile.gettempdir()) / "preview.png").write_bytes(data.tobytes())
     shown.append(image.shape)
 
 cv2.namedWindow = lambda *args: None
