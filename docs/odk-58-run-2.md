@@ -39,6 +39,7 @@ Run 1 counted 21 entries, 36 aisle visits and an average dwell time of 2.7 secon
 ## Known limitations and open points
 
 - The stabilization is a workaround, see above.
-- `analysis.run` ended with exit code `-1073741819` (a Windows access violation) after it had printed its totals and finished the 31 sends. `analysis.print_entries` and `analysis.print_dwell` ended with exit code 0 on the same input and configuration. The cause of the crash is not known and was not investigated.
-- `requirements.lock` and `pyproject.toml` pin the CPU package `onnxruntime`. Installing from them next to `onnxruntime-gpu` removes the CUDA provider, and the edge then refuses `--runtime gpu`. The run used an environment with `onnxruntime-gpu` only.
+- `analysis.run` ended with exit code `-1073741819` (a Windows access violation) after it had printed its totals and finished the 31 sends. `analysis.print_entries` and `analysis.print_dwell` ended with exit code 0 on the same input and configuration. The cause of the crash is not known and was not investigated. Bug: [ODK-67](https://hasat.atlassian.net/browse/ODK-67).
+- `requirements.lock` and `pyproject.toml` pin the CPU package `onnxruntime`. Installing from them next to `onnxruntime-gpu` removes the CUDA provider, and the edge then refuses `--runtime gpu`. The run used an environment with `onnxruntime-gpu` only. Bug: [ODK-68](https://hasat.atlassian.net/browse/ODK-68).
+- The aisle visits are probably split when the tracker loses a person, see above. Bug: [ODK-66](https://hasat.atlassian.net/browse/ODK-66).
 - The manual counts exist only as totals. A comparison per event needs the list of the manual entries and visits with times.
