@@ -56,17 +56,17 @@ python -m pip install -r requirements.lock
 
 #### GPU environment (NVIDIA only)
 
-To run the detector on an NVIDIA GPU (`--runtime gpu`), install `requirements-gpu.lock` instead of `requirements.lock`, in a new environment. It brings `onnxruntime-gpu` and the CUDA and cuDNN libraries with fixed versions; no separate CUDA installation is needed, only an NVIDIA driver that supports CUDA 13 (version 580 or newer).
+To run the detector on an NVIDIA GPU (`--runtime gpu`), install `requirements-gpu.lock` instead of `requirements.lock`, in a new or emptied environment. It brings `onnxruntime-gpu` and the CUDA and cuDNN libraries with fixed versions; no separate CUDA installation is needed, only an NVIDIA driver that supports CUDA 13 (version 580 or newer).
 
 ```powershell
-py -3.13 -m venv .venv
+py -3.13 -m venv --clear .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 python -m pip install -r requirements-gpu.lock
 python -c "import onnxruntime as ort; print(ort.get_available_providers())"
 ```
 
-On Linux, use the Linux commands above with `requirements-gpu.lock`. The last command must list `CUDAExecutionProvider`. Installing `requirements-gpu.lock` again later keeps the GPU build.
+`--clear` empties an existing `.venv`, for example the CPU environment of step 2; without it the CPU build stays next to the GPU build. On Linux, use the Linux commands above with `python3.13 -m venv --clear .venv` and `requirements-gpu.lock`. The last command must list `CUDAExecutionProvider`. Installing `requirements-gpu.lock` again later keeps the GPU build.
 
 Never install `requirements.lock` into a GPU environment: `onnxruntime` and `onnxruntime-gpu` write the same `onnxruntime` folder, the CPU build then hides the GPU build, and `--runtime gpu` stops with `GPU requested but ONNX Runtime has no CUDA provider`. To repair such an environment, or to turn a CPU environment into a GPU one, remove both builds first and then install the GPU lock:
 
