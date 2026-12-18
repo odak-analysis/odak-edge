@@ -99,7 +99,7 @@ Keep videos and model files (`.onnx`) outside the repository. `.gitignore` block
 
 ### Add or update a dependency
 
-1. Add or change the package in `pyproject.toml` with an exact version (`==`). ONNX Runtime is not in `dependencies`: the `cpu` extra holds `onnxruntime` and the `gpu` extra holds `onnxruntime-gpu`, because only one of them may be installed.
+1. Add or change the package in `pyproject.toml` with an exact version (`==`). ONNX Runtime is not in `dependencies`: the `cpu` extra holds `onnxruntime` and the `gpu` extra holds `onnxruntime-gpu`, because only one of them may be installed. Always install exactly one of them with the project: `.[cpu,dev]` or `.[gpu,dev]`. Without an extra no ONNX Runtime is installed, and `.[cpu,gpu]` installs both builds.
 2. Create a fresh environment outside the repository and regenerate the lock file **on Windows**. The lock then includes `colorama`, which `pytest` needs only on Windows; it also installs on Linux. A lock generated on Linux leaves `colorama` out, so it no longer lists every package installed on Windows.
 
    ```powershell
