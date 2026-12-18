@@ -106,7 +106,7 @@ Keep videos and model files (`.onnx`) outside the repository. `.gitignore` block
    py -3.13 -m venv ..\odak-lockenv
    ..\odak-lockenv\Scripts\python -m pip install --upgrade pip
    ..\odak-lockenv\Scripts\python -m pip install ".[cpu,dev]"
-   ..\odak-lockenv\Scripts\python -m pip freeze --exclude odak-edge > requirements.lock
+   ..\odak-lockenv\Scripts\python -m pip freeze --exclude odak-edge | Out-File -Encoding ascii requirements.lock
    ```
 
 3. Regenerate the GPU lock in a second fresh environment. `-c requirements.lock` keeps every shared package at the version of the CPU lock, so the two files differ only in ONNX Runtime and the NVIDIA libraries.
@@ -115,8 +115,10 @@ Keep videos and model files (`.onnx`) outside the repository. `.gitignore` block
    py -3.13 -m venv ..\odak-lockenv-gpu
    ..\odak-lockenv-gpu\Scripts\python -m pip install --upgrade pip
    ..\odak-lockenv-gpu\Scripts\python -m pip install ".[gpu,dev]" -c requirements.lock
-   ..\odak-lockenv-gpu\Scripts\python -m pip freeze --exclude odak-edge > requirements-gpu.lock
+   ..\odak-lockenv-gpu\Scripts\python -m pip freeze --exclude odak-edge | Out-File -Encoding ascii requirements-gpu.lock
    ```
+
+   `Out-File -Encoding ascii` writes the file without the byte order mark that the `>` redirect of PowerShell adds; Git turns the Windows line endings into LF on commit (`.gitattributes`).
 
 4. Put the three comment lines back at the top of both lock files, run the tests, and commit `pyproject.toml`, `requirements.lock` and `requirements-gpu.lock` together.
 
