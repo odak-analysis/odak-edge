@@ -56,7 +56,7 @@ python -m pip install -r requirements.lock
 
 #### GPU environment (NVIDIA only)
 
-To run the detector on an NVIDIA GPU (`--runtime gpu`), install `requirements-gpu.lock` instead of `requirements.lock`, in a new or emptied environment. It brings `onnxruntime-gpu` and the CUDA and cuDNN libraries with fixed versions; no separate CUDA installation is needed, only an NVIDIA driver that supports CUDA 13 (version 580 or newer).
+To run the detector on an NVIDIA GPU (`--runtime gpu`), install `requirements-gpu.lock` instead of `requirements.lock`, in a new or emptied environment. It brings `onnxruntime-gpu` and the CUDA and cuDNN libraries with fixed versions; no separate CUDA installation is needed, only an NVIDIA driver that supports CUDA 13: version 580 or newer, and preferably the latest, because the pinned CUDA libraries are version 13.5.
 
 ```powershell
 py -3.13 -m venv --clear .venv
