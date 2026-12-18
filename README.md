@@ -120,7 +120,7 @@ Keep videos and model files (`.onnx`) outside the repository. `.gitignore` block
 
    `Out-File -Encoding ascii` writes the file without the byte order mark that the `>` redirect of PowerShell adds; Git turns the Windows line endings into LF on commit (`.gitattributes`).
 
-4. Put the three comment lines back at the top of both lock files, run the tests, and commit `pyproject.toml`, `requirements.lock` and `requirements-gpu.lock` together.
+4. Put the comment lines back at the top of both lock files (three in `requirements.lock`, four in `requirements-gpu.lock`), run the tests, and commit `pyproject.toml`, `requirements.lock` and `requirements-gpu.lock` together.
 
 ### Notes
 

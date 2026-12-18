@@ -1,6 +1,7 @@
 # Exact versions of every package in the odak-edge GPU environment (Python 3.13, NVIDIA CUDA).
 # Generated from pyproject.toml with the gpu extra; do not edit by hand. See README.md > "Add or update a dependency".
 # Same versions as requirements.lock, except onnxruntime-gpu and the NVIDIA libraries replace onnxruntime.
+# Tested on Windows 11 without an NVIDIA GPU on 18.12.2026 (CUDA provider listed); not yet run on a GPU.
 attrs==26.1.0
 colorama==0.4.6
 contourpy==1.4.0
