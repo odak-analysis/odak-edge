@@ -26,7 +26,15 @@ python tools\write_stabilized.py --input ..\data\clips\mockstore_s5_20261202.mp4
 - The copy keeps the frame count (15000), the frame rate (25 fps) and the size (1920×1080) of the original, so the times in [`ground-truth/mockstore_s5_20261202.csv`](../ground-truth/mockstore_s5_20261202.csv) stay valid. The script checks this at the end and exits with code 2 if the copy differs.
 - The copy is written with OpenCV's `mp4v` codec, so no extra package is needed. It is compressed again, so it is not bit for bit the original picture.
 - An existing output file is kept unless `--overwrite` is given. The script writes only the output video, no single frame or image.
-- It takes several minutes on a laptop CPU.
+- It takes about 12 minutes on a laptop CPU. Close the output file in any video player first; Windows keeps an open file locked.
+
+### Known limits
+
+Measured on 18.12.2026 on the mock-store recording:
+
+- **Jitter.** Every frame is aligned on its own, and the estimates differ by a few pixels from frame to frame (ORB features found partly on moving people). The copy therefore shakes slightly although the original camera stood still: about 3 to 4 pixels from one frame to the next, up to about 12, where the original moves 0 to 0.1 pixels. Run 2 of ODK-58 read the same alignment in memory and has the same jitter, so its results (26 of 27 entries) already include it. The demo shows no frame of the recording, so the jitter matters only through the edge results.
+- **How the camera moved.** The camera did not only shift: it jumped to a new position about twenty times (60 to 220 pixels within one frame, for example at 01:41, 02:12, 03:18, 06:33 and 07:52), and between the jumps it also drifted slowly, below one pixel per frame (about 75 pixels between 02:58 and 03:06). Giving each still stretch one alignment therefore removes the jitter but misaligns the drifting stretches by up to about 85 pixels; that was tried and dropped. A smoother copy would need the motion between frames to be chained and tied to the reference frame. It is not needed unless the comparison with the manual counts (ODK-73) shows errors caused by the jitter.
+- After the alignment, the remaining offset to the reference frame around the door and the table is 0 to 11 pixels (for example 2 at 03:00, 4 at 06:00, 11 at 09:50, where the original is off by 146, 303 and 111).
 
 ## Where the recordings stay
 
