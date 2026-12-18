@@ -8,13 +8,13 @@ The first analysis stage reads a single-camera video and estimates person boxes 
 
 ```
 odak-edge/
-├── analysis/          Analysis program: camera video in, aggregated numbers out
-├── setup_tool/        Setup tool: installs and configures the edge module for a store
-├── shared/            Code used by both the analysis program and the setup tool
-├── tests/             Tests
-├── .python-version    Python version of the project (3.13)
-├── pyproject.toml     Project settings and direct dependencies
-├── requirements.lock  Exact versions of every installed package (CPU)
+├── analysis/              Analysis program: camera video in, aggregated numbers out
+├── setup_tool/            Setup tool: installs and configures the edge module for a store
+├── shared/                Code used by both the analysis program and the setup tool
+├── tests/                 Tests
+├── .python-version        Python version of the project (3.13)
+├── pyproject.toml         Project settings and direct dependencies
+├── requirements.lock      Exact versions of every installed package (CPU)
 ├── requirements-gpu.lock  The same versions with the GPU build of ONNX Runtime (NVIDIA)
 ├── .gitattributes
 ├── .gitignore
