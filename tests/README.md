@@ -2,7 +2,7 @@
 
 Tests for the analysis program, the setup tool and the shared code.
 
-`test_environment.py` checks that the environment is set up correctly (Python version and core packages).
+`test_environment.py` checks that the environment is set up correctly (Python version, core packages, exactly one ONNX Runtime build) and that `requirements-gpu.lock` lists the same versions as `requirements.lock` apart from ONNX Runtime and the NVIDIA libraries.
 
 Run all tests from the repository root, with the virtual environment active (see [Development setup](../README.md#development-setup) in the main README):
 
