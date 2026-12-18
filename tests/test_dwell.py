@@ -1,8 +1,12 @@
+import csv
+from contextlib import nullcontext
 from dataclasses import fields
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 import pytest
 
+from analysis import print_dwell
 from analysis.dwell import AisleDwellCounter, AisleVisit
 from analysis.tracking import TrackedPerson
 from shared.config import AisleArea, CountingLine, SiteConfig
@@ -114,3 +118,43 @@ def test_output_has_only_aisle_id_end_time_and_duration():
         "aisle_id", "ended_at", "duration_seconds"
     )
     assert "4242" not in repr(dwell.finish())
+
+
+@pytest.mark.parametrize("has_visits", [True, False], ids=["visits", "empty"])
+def test_print_dwell_csv(has_visits, tiny_clip, tmp_path, monkeypatch, capsys):
+    def open_pipeline(config, runtime):
+        xs = (25, 10, 25, 10, 10) if has_visits else (25,) * 5
+        observations = iter([person(x)] for x in xs)
+        return nullcontext(SimpleNamespace(process=lambda frame: next(observations)))
+
+    site = SiteConfig("s", LINE, (AISLE_A,), visit_gap_seconds=0.0)
+    monkeypatch.setattr(print_dwell, "open_pipeline", open_pipeline)
+    monkeypatch.setattr(print_dwell, "load_site_config", lambda path: site)
+    output = tmp_path / "aisle visits.csv"
+    args = ["--config", "edge.toml", "--input", str(tiny_clip),
+            "--start-seconds", "1", "--end-seconds", "1.5"]
+
+    before = set(tmp_path.iterdir())
+    assert print_dwell.main(args) == 0
+    terminal = capsys.readouterr()
+    assert terminal.err == ""
+    expected = [
+        "aisle a ended at 1.200 s, duration 0.100 s",
+        "aisle a ended at 1.400 s, duration 0.100 s",
+        "2 aisle visits in 5 frames",
+    ]
+    assert terminal.out.splitlines() == (expected if has_visits else ["0 aisle visits in 5 frames"])
+    assert set(tmp_path.iterdir()) == before
+
+    assert print_dwell.main([*args, "--csv", str(output)]) == 0
+    assert capsys.readouterr() == terminal
+    assert set(tmp_path.iterdir()) == before | {output}
+    with output.open(encoding="utf-8", newline="") as result:
+        header, *rows = csv.reader(result)
+    assert header == ["aisle_id", "start_s", "end_s", "duration_s"]
+    expected_rows = [(1.1, 1.2, 0.1), (1.3, 1.4, 0.1)] if has_visits else []
+    assert len(rows) == len(expected_rows)
+    # Checking every field also rules out tracking IDs and frame data.
+    for (aisle_id, start, end, duration), expected_times in zip(rows, expected_rows):
+        assert aisle_id == "a"
+        assert (float(start), float(end), float(duration)) == pytest.approx(expected_times)

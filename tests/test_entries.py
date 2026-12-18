@@ -1,5 +1,11 @@
+import csv
 import dataclasses
+from contextlib import nullcontext
+from types import SimpleNamespace
 
+import pytest
+
+from analysis import print_entries
 from analysis.entries import EntryCounter, EntryEvent
 from analysis.tracking import TrackedPerson
 from shared.config import CountingLine
@@ -105,3 +111,36 @@ def test_a_frame_in_the_dead_band_restarts_the_confirmation():
 
 def test_short_outside_dip_does_not_allow_a_second_count():
     assert steady(80, 80, 80, 120, 120, 120, 80, 120, 120, 120) == [EntryEvent(3.0)]
+
+
+@pytest.mark.parametrize("crosses", [True, False], ids=["entries", "empty"])
+def test_print_entries_csv(crosses, tiny_clip, tmp_path, monkeypatch, capsys):
+    def open_pipeline(config, runtime):
+        ys = (80, 120, 80, 120) if crosses else (80,) * 4
+        observations = iter(walk(*ys, track_id=4242))
+        tracker = SimpleNamespace(max_age=20, min_hits=1)
+        return nullcontext(SimpleNamespace(
+            config=SimpleNamespace(tracker=tracker),
+            process=lambda frame: next(observations),
+        ))
+
+    monkeypatch.setattr(print_entries, "open_pipeline", open_pipeline)
+    monkeypatch.setattr(print_entries, "load_site_config", lambda path: SimpleNamespace(entrance=LINE))
+    output = tmp_path / "entry events.csv"
+    args = ["--config", "edge.toml", "--input", str(tiny_clip),
+            "--start-seconds", "1", "--end-seconds", "1.4"]
+
+    before = set(tmp_path.iterdir())
+    assert print_entries.main(args) == 0
+    terminal = capsys.readouterr()
+    assert terminal.err == ""
+    expected = ["entry at 00:01.1", "entry at 00:01.3", "2 entries in 4 frames"]
+    assert terminal.out.splitlines() == (expected if crosses else ["0 entries in 4 frames"])
+    assert set(tmp_path.iterdir()) == before
+
+    assert print_entries.main([*args, "--csv", str(output)]) == 0
+    assert capsys.readouterr() == terminal
+    assert set(tmp_path.iterdir()) == before | {output}
+    with output.open(encoding="utf-8", newline="") as result:
+        # Checking entire rows also rules out tracking IDs and frame data.
+        assert list(csv.reader(result)) == [["start_s"]] + ([["1.1"], ["1.3"]] if crosses else [])
