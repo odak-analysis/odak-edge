@@ -133,7 +133,15 @@ All coordinates are pixels of the original video frame. There is one entrance li
 .\.venv\Scripts\python.exe -m analysis.print_entries --config ..\edge.local.toml --input "..\data\clips\scene_080_camera_0782.mp4" --runtime gpu --start-seconds 260 --end-seconds 402 --show
 ```
 
-The model path in a copied configuration is relative to the copy. `--show` opens a window with the line, an arrow to the inside point and the foot points. Press **Q** or **Esc** to stop. No file is written (NFR-14, SoW Table 24).
+The model path in a copied configuration is relative to the copy. `--show` opens a window with the line, an arrow to the inside point and the foot points. Press **Q** or **Esc** to stop.
+
+Add `--csv PATH` to save one row per entry to a local file while keeping the terminal report:
+
+```powershell
+.\.venv\Scripts\python.exe -m analysis.print_entries --config ..\edge.local.toml --input "..\data\clips\scene_080_camera_0782.mp4" --csv ..\entries.csv
+```
+
+The `start_s` column gives the crossing time in seconds from the beginning of the video, even when processing starts later. The name follows the manual [ground-truth schema](../ground-truth/README.md)'s `start` column and uses the `_s` suffix for seconds.
 
 ## Aisle dwell time
 
@@ -160,6 +168,16 @@ The example polygon follows the aisle floor between the two shelves in ODK-43 ca
 ```
 
 The command reports end times relative to the start of the video and processes frames in memory. Add `--show` to open a paused preview with yellow aisle polygons, green foot points inside an aisle, and pink foot points outside. The preview reports closed visits and the last recorded duration. Press **Space** to play or pause, **N** to advance one frame while paused, and **Q** or **Esc** to close. In the console, **Ctrl+C** ends the run at the last processed frame. The command that totals visits per hour and sends them is [`analysis.run`](#send-hourly-totals-to-the-server).
+
+Add `--csv PATH` to save one row per finished visit, including visits closed when the check stops:
+
+```powershell
+.\.venv\Scripts\python.exe -m analysis.print_dwell --config ..\edge.local.toml --input "..\data\clips\scene_080_camera_0782.mp4" --csv ..\visits.csv
+```
+
+The columns are `aisle_id,start_s,end_s,duration_s`. Start and end are measured in seconds from the beginning of the video. Duration is in seconds.
+
+Both check commands write a header even when there are no events. The CSV files stay local and contain only the listed columns. Choose an output path outside the repository, as the command overwrites an existing file at that path.
 
 ## Send hourly totals to the server
 
