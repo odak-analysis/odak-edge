@@ -74,12 +74,7 @@ The test checks the JSON output for a detected person and an empty frame. It use
 
 `analysis/pipeline.py` runs the person detector of `detect_people.py` unchanged and gives its output to the tracker. `analysis/track_people.py` plays a video through this pipeline and shows the track numbers in the debug view. The console only reports how many frames were processed.
 
-The detector runs on the CPU by default. To use an NVIDIA GPU, install the GPU build of ONNX Runtime, which brings the CUDA and cuDNN libraries with it. Do not install it next to the CPU package `onnxruntime`, because both provide the same module and the CPU build also runs in the GPU package.
-
-```powershell
-.\.venv\Scripts\python.exe -m pip uninstall -y onnxruntime
-.\.venv\Scripts\python.exe -m pip install "onnxruntime-gpu[cuda,cudnn]==1.32.0"
-```
+The detector runs on the CPU by default. To use an NVIDIA GPU, create the environment from `requirements-gpu.lock` as described in the [root README](../README.md#gpu-environment-nvidia-only). It holds the GPU build of ONNX Runtime with the CUDA and cuDNN libraries. Never install `requirements.lock` into that environment: the CPU build would hide the GPU build.
 
 The model path comes from the `[detector]` table of the configuration file and is relative to that file. With the example file, the weights are expected in `models\rtmo-s\end2end.onnx` next to the repository folder.
 

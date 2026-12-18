@@ -14,7 +14,8 @@ odak-edge/
 ├── tests/             Tests
 ├── .python-version    Python version of the project (3.13)
 ├── pyproject.toml     Project settings and direct dependencies
-├── requirements.lock  Exact versions of every installed package
+├── requirements.lock  Exact versions of every installed package (CPU)
+├── requirements-gpu.lock  The same versions with the GPU build of ONNX Runtime (NVIDIA)
 ├── .gitattributes
 ├── .gitignore
 └── README.md
@@ -24,7 +25,7 @@ Each folder has a short `README.md` that says what belongs in it.
 
 ## Development setup
 
-The project uses **Python 3.13** (64-bit) only. Every machine installs exactly the same package versions from `requirements.lock`, so a result on one laptop can be repeated on another.
+The project uses **Python 3.13** (64-bit) only. Every machine installs exactly the same package versions from a lock file, so a result on one laptop can be repeated on another: `requirements.lock` for the CPU, `requirements-gpu.lock` for an NVIDIA GPU. Both list the same versions; only the ONNX Runtime build differs.
 
 ### 1. Install Python 3.13
 
@@ -53,6 +54,29 @@ python -m pip install --upgrade pip
 python -m pip install -r requirements.lock
 ```
 
+#### GPU environment (NVIDIA only)
+
+To run the detector on an NVIDIA GPU (`--runtime gpu`), install `requirements-gpu.lock` instead of `requirements.lock`, in a new environment. It brings `onnxruntime-gpu` and the CUDA and cuDNN libraries with fixed versions; no separate CUDA installation is needed, only an NVIDIA driver that supports CUDA 13 (version 580 or newer).
+
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements-gpu.lock
+python -c "import onnxruntime as ort; print(ort.get_available_providers())"
+```
+
+On Linux, use the Linux commands above with `requirements-gpu.lock`. The last command must list `CUDAExecutionProvider`. Installing `requirements-gpu.lock` again later keeps the GPU build.
+
+Never install `requirements.lock` into a GPU environment: `onnxruntime` and `onnxruntime-gpu` write the same `onnxruntime` folder, the CPU build then hides the GPU build, and `--runtime gpu` stops with `GPU requested but ONNX Runtime has no CUDA provider`. To repair such an environment, or to turn a CPU environment into a GPU one, remove both builds first and then install the GPU lock:
+
+```
+python -m pip uninstall -y onnxruntime onnxruntime-gpu
+python -m pip install -r requirements-gpu.lock
+```
+
+In a GPU environment on a computer without an NVIDIA GPU, `tests/benchmark/test_load_pipeline.py::test_real_model_loads_on_gpu` fails because the detector cannot run on the GPU; use the CPU environment there.
+
 ### 3. Run the tests
 
 With the environment active, from the repository root:
@@ -75,21 +99,30 @@ Keep videos and model files (`.onnx`) outside the repository. `.gitignore` block
 
 ### Add or update a dependency
 
-1. Add or change the package in `pyproject.toml` with an exact version (`==`).
+1. Add or change the package in `pyproject.toml` with an exact version (`==`). ONNX Runtime is not in `dependencies`: the `cpu` extra holds `onnxruntime` and the `gpu` extra holds `onnxruntime-gpu`, because only one of them may be installed.
 2. Create a fresh environment outside the repository and regenerate the lock file **on Windows**. The lock then includes `colorama`, which `pytest` needs only on Windows; it also installs on Linux. A lock generated on Linux leaves `colorama` out, so it no longer lists every package installed on Windows.
 
    ```powershell
    py -3.13 -m venv ..\odak-lockenv
    ..\odak-lockenv\Scripts\python -m pip install --upgrade pip
-   ..\odak-lockenv\Scripts\python -m pip install ".[dev]"
+   ..\odak-lockenv\Scripts\python -m pip install ".[cpu,dev]"
    ..\odak-lockenv\Scripts\python -m pip freeze --exclude odak-edge > requirements.lock
    ```
 
-3. Put the three comment lines back at the top of `requirements.lock`, run the tests, and commit `pyproject.toml` and `requirements.lock` together.
+3. Regenerate the GPU lock in a second fresh environment. `-c requirements.lock` keeps every shared package at the version of the CPU lock, so the two files differ only in ONNX Runtime and the NVIDIA libraries.
+
+   ```powershell
+   py -3.13 -m venv ..\odak-lockenv-gpu
+   ..\odak-lockenv-gpu\Scripts\python -m pip install --upgrade pip
+   ..\odak-lockenv-gpu\Scripts\python -m pip install ".[gpu,dev]" -c requirements.lock
+   ..\odak-lockenv-gpu\Scripts\python -m pip freeze --exclude odak-edge > requirements-gpu.lock
+   ```
+
+4. Put the three comment lines back at the top of both lock files, run the tests, and commit `pyproject.toml`, `requirements.lock` and `requirements-gpu.lock` together.
 
 ### Notes
 
-- **CPU only.** The environment uses `onnxruntime` (CPU). GPU support (`onnxruntime-gpu` with CUDA and cuDNN) is added in a separate task only if the Sprint 4 measurements show that a CPU-only laptop cannot reach the minimum speed. Do not install `onnxruntime-gpu` next to `onnxruntime`: the two packages conflict.
+- **CPU or GPU.** `requirements.lock` uses `onnxruntime` (CPU) and works on every laptop. `requirements-gpu.lock` uses `onnxruntime-gpu` with CUDA and cuDNN for NVIDIA GPUs; see "GPU environment (NVIDIA only)" above. Never install both in one environment.
 - **Linux without a display** (Docker, CI, a server). `opencv-python` needs system libraries for its windows and fails with `ImportError: libxcb.so.1`. On Debian or Ubuntu, install them with `apt-get install libxcb1 libgl1 libglib2.0-0`. Do not switch to `opencv-python-headless` in this repository: it cannot open windows, which the debug views and the setup tool's live preview need.
 
 ## Related repositories
