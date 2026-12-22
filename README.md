@@ -4,6 +4,8 @@ The in-store part of ODAK (Observe, Detect, Analyze, Know). It runs on a compute
 
 The first analysis stage reads a single-camera video and estimates person boxes and body keypoints. See [Run person detection](analysis/README.md) for setup and test instructions and [Aisle dwell time](analysis/README.md#aisle-dwell-time) for aisle configuration and validation. The command that sends hourly totals to the server is described in [Send hourly totals to the server](analysis/README.md#send-hourly-totals-to-the-server).
 
+The steps from a clean laptop to the end-to-end demo run and its screen recording, with the server and the dashboard, are in the [demo runbook](docs/demo-runbook.md).
+
 ## Structure
 
 ```
