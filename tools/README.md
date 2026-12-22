@@ -29,6 +29,7 @@ python tools\write_stabilized.py --input ..\data\clips\mockstore_s5_20261202.mp4
 - The copy is written with OpenCV's `mp4v` codec, so no extra package is needed. It is compressed again, so it is not bit for bit the original picture.
 - An existing output file is kept unless `--overwrite` is given. The script writes only the output video, no single frame or image.
 - It takes about 12 minutes on a laptop CPU. Close the output file in any video player first; Windows keeps an open file locked.
+- It uses the same alignment class (`_Stabilizer`) as `stabilized.py`, so the crash of [ODK-67](https://hasat.atlassian.net/browse/ODK-67) cannot be ruled out while a copy is being written. It was not seen in the full runs made so far. Use a copy only if the script printed `wrote ...` and ended with exit code 0; after a crash, run it again with `--overwrite`. Reading a finished copy does not use this class.
 
 ### Known limits
 

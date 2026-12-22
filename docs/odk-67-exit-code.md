@@ -56,3 +56,5 @@ With the script, `-m analysis.run` is replaced by `tools\stabilized.py analysis.
 ## What to use instead
 
 Use the stabilized copy written by `tools/write_stabilized.py`. Read it without `tools/stabilized.py`.
+
+`write_stabilized.py` uses the same alignment class (`_Stabilizer`), so a crash while a copy is being written cannot be ruled out. It was not seen in the full runs made so far. Reading a finished copy does not use this class. How to check a new copy: [`tools/README.md`](../tools/README.md#write_stabilizedpy-write-an-aligned-copy).
