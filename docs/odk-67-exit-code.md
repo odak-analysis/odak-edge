@@ -47,7 +47,7 @@ With the script, `-m analysis.run` is replaced by `tools\stabilized.py analysis.
 
 ## Not known
 
-**Not known:** which OpenCV call damages memory. The script's class uses ORB, BFMatcher, findHomography and warpPerspective. Loops over single OpenCV calls did not crash, but they were few. Do not name a specific OpenCV function as the cause.
+**Not known:** which OpenCV call damages memory. The script's class uses ORB, BFMatcher, findHomography and warpPerspective. Loops over single OpenCV calls did not crash, but they were few.
 
 ## What to use instead
 
