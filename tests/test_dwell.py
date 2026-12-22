@@ -79,13 +79,54 @@ def test_visits_are_independent_when_a_person_moves_between_aisles():
     assert dwell.finish() == [AisleVisit("b", 3.0, 2.0)]
 
 
-def test_new_track_number_starts_new_visit_even_during_a_short_gap():
+@pytest.mark.parametrize("missing_frame", [False, True])
+def test_new_number_near_lost_track_continues_visit(missing_frame):
     dwell = counter(AISLE_A)
     dwell.update([person(10)], 0.0)
-    dwell.update([person(10)], 0.5)
-    dwell.update([person(10, track_id=23)], 1.0)
-    assert dwell.update([person(10, track_id=23)], 2.5) == [AisleVisit("a", 0.5, 0.5)]
-    assert dwell.finish() == [AisleVisit("a", 2.5, 1.5)]
+    if missing_frame:
+        dwell.update([], 0.5)
+    assert dwell.update([person(11, track_id=23)], 1.0) == []
+    assert dwell.update([person(12, track_id=23)], 2.5) == []
+    assert dwell.finish() == [AisleVisit("a", 2.5, 2.5)]
+
+
+@pytest.mark.parametrize(("during_gap", "x", "end"), [
+    ([], 18, 0.0),  # different position
+    ([person(25)], 10, 0.5),  # observed exit
+    ([person(25, track_id=23)], 10, 0.0),  # known arrival from outside
+])
+def test_distinct_arrival_during_gap_starts_another_visit(during_gap, x, end):
+    dwell = counter(AISLE_A)
+    dwell.update([person(10)], 0.0)
+    dwell.update(during_gap, 0.5)
+    dwell.update([person(x, track_id=23)], 1.0)
+    assert dwell.finish() == [AisleVisit("a", end, end), AisleVisit("a", 1.0, 0.0)]
+
+
+@pytest.mark.parametrize(("before", "after"), [
+    ([person(10), person(11, track_id=2)], [person(10, track_id=3)]),
+    ([person(10)], [person(10, track_id=2), person(11, track_id=3)]),
+])
+def test_ambiguous_track_changes_keep_visits_separate(before, after):
+    dwell = counter(AISLE_A)
+    dwell.update(before, 0.0)
+    dwell.update(after, 0.5)
+    assert len(dwell.finish()) == 3
+
+
+def test_sparse_frames_do_not_link_distant_observations():
+    dwell = counter(AISLE_A)
+    dwell.update([person(10)], 0.0)
+    dwell.update([person(10, track_id=23)], 5.0)
+    assert dwell.finish() == [AisleVisit("a", 0.0, 0.0), AisleVisit("a", 5.0, 0.0)]
+
+
+def test_new_number_at_gap_limit_starts_another_visit():
+    dwell = counter(AISLE_A)
+    dwell.update([person(10)], 0.0)
+    dwell.update([], 0.5)
+    assert dwell.update([person(10, track_id=23)], 2.0) == [AisleVisit("a", 0.0, 0.0)]
+    assert dwell.finish() == [AisleVisit("a", 2.0, 0.0)]
 
 
 @pytest.mark.parametrize(("last_frame", "end"), [([person(10)], 2.0), ([], 1.0),
