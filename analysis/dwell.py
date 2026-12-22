@@ -10,8 +10,8 @@ from typing import Sequence
 from shared.config import SiteConfig
 from shared.geometry import foot_point, point_in_polygon
 
+from .detect_people import same_region
 from .tracking import TrackedPerson
-from .tracking.types import Box
 
 VisitKey = tuple[int, str]
 
@@ -48,7 +48,7 @@ class _Gap:
 class _OpenVisit:
     started_at: FrameTime
     last_inside: FrameTime
-    box: Box
+    last_person: TrackedPerson
     lost: bool = False
     gap: _Gap | None = None
 
@@ -57,10 +57,41 @@ class _OpenVisit:
         return AisleVisit(aisle_id, ended_at, _elapsed(self.started_at, ended_at))
 
 
-def _same_position(previous: Box, current: Box) -> bool:
-    # Scale with the person in the image, using the narrower box as a guard.
-    width = min(previous[2] - previous[0], current[2] - current[0])
-    return dist(foot_point(previous), foot_point(current)) <= width / 2
+# COCO joint indices from RTMO. Compare only matching, visible joints.
+_ANKLES = (15, 16)
+_SHOULDERS_HIPS_ANKLES = (5, 6, 11, 12, 15, 16)
+
+
+def _joints_near(first: TrackedPerson, second: TrackedPerson,
+                 joints: tuple[int, ...], distance: float) -> bool:
+    left, right = first.keypoints, second.keypoints
+    if left is None or right is None or min(len(left), len(right)) <= max(joints):
+        return False
+    return all(
+        left[i, 2] >= 0.5 and right[i, 2] >= 0.5
+        and dist(left[i, :2], right[i, :2]) <= distance
+        for i in joints
+    )
+
+
+def _narrower_width(first: TrackedPerson, second: TrackedPerson) -> float:
+    return min(first.box[2] - first.box[0], second.box[2] - second.box[0])
+
+
+def _same_position(previous: TrackedPerson, current: TrackedPerson) -> bool:
+    radius = _narrower_width(previous, current) / 2
+    if dist(foot_point(previous.box), foot_point(current.box)) <= radius:
+        return True
+    # Occlusion can shift the box centre even when both feet stay in place.
+    return (max(previous.box[0], current.box[0]) < min(previous.box[2], current.box[2])
+            and _joints_near(previous, current, _ANKLES, radius))
+
+
+def _duplicate_pose(first: TrackedPerson, second: TrackedPerson) -> bool:
+    # Simultaneous tracks require much closer agreement across the whole body.
+    return (same_region(first.box, second.box)
+            and _joints_near(first, second, _SHOULDERS_HIPS_ANKLES,
+                             _narrower_width(first, second) / 10))
 
 
 class AisleDwellCounter:
@@ -76,16 +107,16 @@ class AisleDwellCounter:
         self._open: dict[VisitKey, _OpenVisit] = {}
         self._previous_ids: set[int] = set()
 
-    def _resume_lost(self, arrivals: dict[VisitKey, Box], time: FrameTime) -> None:
+    def _resume_lost(self, arrivals: dict[VisitKey, TrackedPerson], time: FrameTime) -> None:
         # Resolve both sides before reassigning so input order cannot break ties.
         matches = [
             (old, new)
-            for new, box in arrivals.items() if new[0] not in self._previous_ids
+            for new, person in arrivals.items() if new[0] not in self._previous_ids
             for old, visit in self._open.items()
             if visit.lost and old[1] == new[1]
             # Sparse frames can hide a long absence even on the first missing frame.
             and _elapsed(visit.last_inside, time) + 1e-9 < self._tolerance
-            and _same_position(visit.box, box)
+            and _same_position(visit.last_person, person)
         ]
         replacements = Counter(old for old, _ in matches)
         candidates = Counter(new for _, new in matches)
@@ -96,13 +127,13 @@ class AisleDwellCounter:
     def update(self, people: Sequence[TrackedPerson], time: FrameTime) -> list[AisleVisit]:
         """Process one frame, including empty frames, in timestamp order."""
         visible: set[int] = set()
-        inside: dict[VisitKey, Box] = {}
+        inside: dict[VisitKey, TrackedPerson] = {}
         for person in people:
             visible.add(person.track_id)
             point = foot_point(person.box)
             for aisle in self._aisles:
                 if point_in_polygon(point, aisle.polygon):
-                    inside[person.track_id, aisle.id] = person.box
+                    inside[person.track_id, aisle.id] = person
 
         finished = []
         for key, visit in list(self._open.items()):
@@ -118,18 +149,28 @@ class AisleDwellCounter:
                 finished.append(visit.finish(aisle_id))
                 del self._open[key]
 
-        arrivals = {key: box for key, box in inside.items() if key not in self._open}
+        # An existing visit takes precedence only over a new, co-located pose.
+        # Two established tracks keep their own visits even when they cross.
+        arrivals = {}
+        for key, person in list(inside.items()):
+            if key in self._open:
+                continue
+            if any((other.track_id, key[1]) in self._open and _duplicate_pose(person, other)
+                   for other in people):
+                del inside[key]
+            else:
+                arrivals[key] = person
         self._resume_lost(arrivals, time)
         self._previous_ids = visible
-        for key, box in inside.items():
+        for key, person in inside.items():
             if key in self._open:
                 visit = self._open[key]
                 visit.last_inside = time
-                visit.box = box
+                visit.last_person = person
                 visit.gap = None
                 visit.lost = False
             else:
-                self._open[key] = _OpenVisit(started_at=time, last_inside=time, box=box)
+                self._open[key] = _OpenVisit(started_at=time, last_inside=time, last_person=person)
         return finished
 
     def finish(self) -> list[AisleVisit]:
