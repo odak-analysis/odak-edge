@@ -106,9 +106,9 @@ $env:ODAK_EDGE_TOKEN = "<the token printed by setup_demo>"
 python -m analysis.run --config ..\edge.demo.toml --input "..\data\clips\mockstore_s5_20261202_stabilized.mp4" --start-time 2026-12-02T12:20:00 --runtime gpu
 ```
 
-`--start-time` is the time at which the recording started (02.12.2026 12:20, ODK-57). On the RTX 3050 laptop, run 1 of ODK-58 took 667 seconds for the 10-minute recording; run 2 took about 30 minutes because it aligned every frame in memory, which the stabilized copy no longer needs ([docs/odk-58-run-2.md](odk-58-run-2.md)). The run ends with one line, for example `frames 15000, entries 26, aisle visits 19, sends 31/31` in run 2, and exit code 0 (`$LASTEXITCODE`). The meaning of the other exit codes is in [analysis/README.md](../analysis/README.md#send-hourly-totals-to-the-server).
+`--start-time` is the time at which the recording started (02.12.2026 12:20, ODK-57). On the RTX 3050 laptop this run took 627 seconds for the 10-minute recording (ODK-67, run R2, with the visit counting of ODK-66). It ended with `frames 15000, entries 26, aisle visits 19, sends 11/11` and exit code 0 (`$LASTEXITCODE`). The number of aisle visits can differ slightly: another full check with the same counting gave 18 (review of odak-edge #22). Values around 28 mean that the clone is older than ODK-66; run `git pull`. The number of sends depends on how long the run takes, because the edge sends every 60 seconds and once at the end. The meaning of the other exit codes is in [analysis/README.md](../analysis/README.md#send-hourly-totals-to-the-server).
 
-For the event-by-event comparison with the manual counts (ODK-73), `analysis.print_entries` and `analysis.print_dwell` list the edge's events ([analysis/README.md](../analysis/README.md)); never use `--show` with them. Their `--csv` option comes with ODK-70 and works only after that change is merged.
+For the event-by-event comparison with the manual counts (ODK-73), `analysis.print_entries` and `analysis.print_dwell` list the edge's events ([analysis/README.md](../analysis/README.md)); never use `--show` with them. With `--csv PATH` (ODK-70) they also save the events to a local file. Choose a path outside the repository; an existing file at that path is overwritten.
 
 ## 7. Screen recording
 
@@ -134,7 +134,7 @@ Watch the finished video once from start to end and check that no frame of the m
 | Run ends with `401` | The token in `ODAK_EDGE_TOKEN` is wrong or was replaced. Run `setup_demo --new-token` and use the new token. |
 | Run ends with `400` | Store or aisle ID in `edge.demo.toml` is not `mockstore-s5` / `aisle-1`. |
 | Run ends with `403` | The token belongs to another store; use the token that `setup_demo` printed for `mockstore-s5`. |
-| Run prints its final line but the exit code is `-1073741819` | Known defect ODK-67. The totals were sent; check the dashboard. |
+| Run ends with exit code `-1073741819` | Known defect of `tools/stabilized.py` (ODK-67), which this runbook does not use. Check that the command is the one of section 6, without that script, and run it again. If it happens without the script, report it in ODK-67. |
 | Dashboard sign-in fails with a CSRF error | `DJANGO_CSRF_TRUSTED_ORIGINS` in the server's `.env` is missing `http://localhost:5173`; restart the server. |
 | `setup_demo` warns that an account cannot sign in or is staff | Fix the account in `/admin/` (an admin account is needed); the command does not change existing accounts. |
 | Anything fails on the demonstration day | Play the screen recording from the USB stick (ODK-77). |
