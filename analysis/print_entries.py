@@ -1,12 +1,12 @@
 """Print the entry events of a video, to check the entrance line against a manual count.
 
 A development script for ODK-46; the full run command comes with ODK-53. Frames are
-processed in memory only: no file is written (NFR-14, Statement of Work, Table 24)
-and no track number is printed or shown (PC-1, Scope of Work).
+processed in memory only. The optional local CSV contains only entry times.
 """
 from __future__ import annotations
 
 import argparse
+import csv
 import math
 import sys
 from pathlib import Path
@@ -49,6 +49,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--start-seconds", type=float, default=0.0, help="time in the video to start from")
     p.add_argument("--end-seconds", type=float, help="time in the video to stop at")
     p.add_argument("--show", action="store_true", help="show the line and the foot points in a window")
+    p.add_argument("--csv", type=Path, metavar="PATH", help="write entry times to a local CSV")
     return p
 
 
@@ -63,6 +64,7 @@ def _run(args: argparse.Namespace) -> int:
         raise FileNotFoundError(f"video not found: {args.input}")
     video = cv2.VideoCapture(str(args.input))
     processed = entries = 0
+    entry_times = [] if args.csv is not None else None
     try:
         fps = video.get(cv2.CAP_PROP_FPS)
         if not video.isOpened() or not fps > 0:
@@ -82,6 +84,8 @@ def _run(args: argparse.Namespace) -> int:
                 for event in counter.update(people, (first + processed) / fps):
                     entries += 1
                     print(f"entry at {video_time(event.time)}")
+                    if entry_times is not None:
+                        entry_times.append(event.time)
                 processed += 1
                 if args.show:
                     cv2.imshow(WINDOW, draw_check(frame, line, people))
@@ -94,6 +98,11 @@ def _run(args: argparse.Namespace) -> int:
         if args.show:
             cv2.destroyAllWindows()
     print(f"{entries} entries in {processed} frames")
+    if entry_times is not None:
+        with args.csv.open("w", encoding="utf-8", newline="") as output:
+            writer = csv.writer(output)
+            writer.writerow(("start_s",))
+            writer.writerows((time,) for time in entry_times)
     return 0
 
 
@@ -101,7 +110,7 @@ def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
         return _run(args)
-    except (ValueError, FileNotFoundError, RuntimeError) as e:
+    except (ValueError, OSError, RuntimeError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
 

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import math
 import sys
 from pathlib import Path
@@ -88,6 +89,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--start-seconds", type=float, default=0.0, help="start at this video time")
     parser.add_argument("--end-seconds", type=float, help="stop before this video time")
     parser.add_argument("--show", action="store_true", help="preview the aisle polygon and foot points")
+    parser.add_argument("--csv", type=Path, metavar="PATH", help="write aisle visits to a local CSV")
     return parser
 
 
@@ -113,6 +115,7 @@ def _run(args: argparse.Namespace) -> int:
     preview = _Preview(info.fps) if args.show else None
     counter = AisleDwellCounter(site)
     frames = visits = 0
+    csv_visits = [] if args.csv is not None else None
     latest = None
     interrupted = stopped = False
     try:
@@ -124,6 +127,8 @@ def _run(args: argparse.Namespace) -> int:
                     people = pipeline.process(frame)
                     closed = counter.update(people, time)
                     visits += _print_visits(closed)
+                    if csv_visits is not None:
+                        csv_visits.extend(closed)
                     frames += 1
                     if closed:
                         latest = closed[-1]
@@ -141,6 +146,15 @@ def _run(args: argparse.Namespace) -> int:
         closed = counter.finish()
         visits += _print_visits(closed)
         print(f"{visits} aisle visits in {frames} frames")
+        if csv_visits is not None:
+            csv_visits.extend(closed)
+            with args.csv.open("w", encoding="utf-8", newline="") as output:
+                writer = csv.writer(output)
+                writer.writerow(("aisle_id", "start_s", "end_s", "duration_s"))
+                for visit in csv_visits:
+                    end_s = visit.ended_at
+                    duration_s = visit.duration_seconds
+                    writer.writerow((visit.aisle_id, end_s - duration_s, end_s, duration_s))
         if preview is not None and not stopped and not interrupted:
             latest = closed[-1] if closed else latest
             view = _draw_preview(frame, site.aisles, people, time, visits, latest, finished=True)
@@ -154,7 +168,7 @@ def _run(args: argparse.Namespace) -> int:
 def main(argv: list[str] | None = None) -> int:
     try:
         return _run(_parser().parse_args(argv))
-    except (ValueError, FileNotFoundError, RuntimeError) as error:
+    except (ValueError, OSError, RuntimeError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
 

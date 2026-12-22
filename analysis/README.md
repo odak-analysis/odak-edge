@@ -128,7 +128,15 @@ All coordinates are pixels of the original video frame. There is one entrance li
 .\.venv\Scripts\python.exe -m analysis.print_entries --config ..\edge.local.toml --input "..\data\clips\scene_080_camera_0782.mp4" --runtime gpu --start-seconds 260 --end-seconds 402 --show
 ```
 
-The model path in a copied configuration is relative to the copy. `--show` opens a window with the line, an arrow to the inside point and the foot points. Press **Q** or **Esc** to stop. No file is written (NFR-14, SoW Table 24).
+The model path in a copied configuration is relative to the copy. `--show` opens a window with the line, an arrow to the inside point and the foot points. Press **Q** or **Esc** to stop.
+
+Add `--csv PATH` to save one row per entry to a local file while keeping the terminal report:
+
+```powershell
+.\.venv\Scripts\python.exe -m analysis.print_entries --config ..\edge.local.toml --input "..\data\clips\scene_080_camera_0782.mp4" --csv ..\entries.csv
+```
+
+The `start_s` column gives the crossing time in seconds from the beginning of the video, even when processing starts later. The name follows the manual [ground-truth schema](../ground-truth/README.md)'s `start` column and uses the `_s` suffix for seconds.
 
 ## Aisle dwell time
 
@@ -146,7 +154,11 @@ polygon = [[880, 1025], [1348, 955], [1055, 625], [809, 607], [822, 635], [878, 
 
 The counter uses the bottom centre of a person's box. The first frame with that point inside the polygon or on its edge starts the visit. A brief exit or tracking gap shorter than `visit_gap_seconds` counts as part of the same visit when the same track returns. A return at or after the threshold starts another visit. For a sustained exit, the first observed outside frame ends the visit. For an unresolved tracking loss, the last frame seen inside ends it. At the end of the recording, the counter closes outstanding visits using the same end rules. A track seen inside for only one frame can produce a zero-second visit.
 
-**Every tracked person is treated as a customer.** A new track ID starts a separate visit. Finished visits expose only the aisle ID, end time and duration in seconds. The caller supplies the time of every frame, including empty frames, and flushes the counter when the run stops.
+**Every tracked person is treated as a customer.** After a tracking loss, a newly visible ID can continue a visit if the time since the last inside observation is shorter than the gap tolerance. The old and new tracks must be each other's only match in the aisle. Their foot points must be within half the narrower box width. When occlusion shifts a box horizontally, the counter also accepts horizontally overlapping boxes if both corresponding ankles stay within that distance. An observed exit or an ambiguous match keeps different IDs separate.
+
+For simultaneous tracks, the counter skips a new visit when the new box overlaps an existing visitor's box by at least 60% of the smaller area and both shoulders, hips and ankles match within one tenth of the narrower box width. Both pose checks require a confidence of at least 0.5 for each joint used. A pair of established visits stays separate when the tracks cross. Two people exchanging places during a loss or receiving nearly identical pose estimates can still be counted as one.
+
+Finished visits expose only the aisle ID, end time and duration in seconds. The caller supplies the time of every frame, including empty frames, and flushes the counter when the run stops.
 
 The example polygon follows the aisle floor between the two shelves in ODK-43 camera 0782. To check it against manual timings, copy `config/edge.example.toml` outside the repository, set the model path, and run the development check:
 
@@ -155,6 +167,16 @@ The example polygon follows the aisle floor between the two shelves in ODK-43 ca
 ```
 
 The command reports end times relative to the start of the video and processes frames in memory. Add `--show` to open a paused preview with yellow aisle polygons, green foot points inside an aisle, and pink foot points outside. The preview reports closed visits and the last recorded duration. Press **Space** to play or pause, **N** to advance one frame while paused, and **Q** or **Esc** to close. In the console, **Ctrl+C** ends the run at the last processed frame. The command that totals visits per hour and sends them is [`analysis.run`](#send-hourly-totals-to-the-server).
+
+Add `--csv PATH` to save one row per finished visit, including visits closed when the check stops:
+
+```powershell
+.\.venv\Scripts\python.exe -m analysis.print_dwell --config ..\edge.local.toml --input "..\data\clips\scene_080_camera_0782.mp4" --csv ..\visits.csv
+```
+
+The columns are `aisle_id,start_s,end_s,duration_s`. Start and end are measured in seconds from the beginning of the video. Duration is in seconds.
+
+Both check commands write a header even when there are no events. The CSV files stay local and contain only the listed columns. Choose an output path outside the repository, as the command overwrites an existing file at that path.
 
 ## Send hourly totals to the server
 
