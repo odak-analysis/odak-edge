@@ -35,7 +35,7 @@ The short trials ran on commit 58d18d2.
 
 - Date of the full runs: 2026-12-22 to 2026-12-23, on commit 17a1c7b (`main` 37fc16e merged into this branch).
 - Input of R2 and R4: the stabilized copy of ODK-69 with SHA-256 `15d9ce138333a72cd6d65e72540c3be01540935cc41b2e264f6db7668d122e5c`.
-- A first set of runs on 2026-12-22 on commit 58d18d2, with another stabilized copy made by the same script, gave the exit codes 0, 0, 0 and -1073741819 (R1 to R4). Its visit counts differ because the visit logic changed with ODK-66.
+- A first set of runs on 2026-12-22 on commit 58d18d2, with another stabilized copy made by the same script, gave the exit codes 0, 0, 0 and -1073741819 (R1 to R4). Its visit counts differ because the visit logic changed with ODK-66. In that set, R4 crashed after 5.2 seconds, before any output, so a crash can also come at the start of a run, before any totals are sent.
 - Reference laptop with an RTX 3050 Laptop GPU (4 GB), driver 621.47.
 - Python 3.13.13, opencv-python 4.14.0.94, numpy 2.5.5, onnxruntime-gpu 1.32.0.
 - Packages of `requirements-gpu.lock`.
