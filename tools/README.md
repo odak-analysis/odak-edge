@@ -14,6 +14,8 @@ Runs an edge command and aligns each frame in memory before the edge reads it. I
 python tools\stabilized.py analysis.run --config ..\edge.local.toml --input ..\data\clips\mockstore_s5_20261202.mp4 --start-time 2026-12-02T12:20:00 --runtime gpu
 ```
 
+> **Known problem ([ODK-67](https://hasat.atlassian.net/browse/ODK-67)).** Runs through this script can end with a Windows access violation (exit code -1073741819), at the start or after the totals are printed. The same runs without the script end with exit code 0. Use the stabilized copy from `write_stabilized.py` instead. Details: [`docs/odk-67-exit-code.md`](../docs/odk-67-exit-code.md).
+
 ## `write_stabilized.py`: write an aligned copy
 
 Writes the aligned frames to a new video file ([ODK-69](https://hasat.atlassian.net/browse/ODK-69)), so the edge commands read the copy directly, without `stabilized.py`. Run from the repository root:
