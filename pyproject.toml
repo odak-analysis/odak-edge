@@ -12,7 +12,6 @@ dependencies = [
     "numpy==2.5.5",
     "scipy==1.18.1",
     "opencv-python==4.14.0.94",
-    "onnxruntime==1.32.0",
     "filterpy==2.0.0",
     "jsonschema==4.26.0",
     "rfc3339-validator==0.1.4",
@@ -21,6 +20,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# Exactly one ONNX Runtime build: both install the same "onnxruntime" module.
+cpu = ["onnxruntime==1.32.0"]
+gpu = ["onnxruntime-gpu[cuda,cudnn]==1.32.0"]
 dev = ["pytest==9.2.0"]
 
 [tool.setuptools.packages.find]
