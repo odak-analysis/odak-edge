@@ -39,6 +39,28 @@ Measured on 18.12.2026 on the mock-store recording:
 - **How the camera moved.** The camera did not only shift: it jumped to a new position about twenty times (60 to 220 pixels within one frame, for example at 01:41, 02:12, 03:18, 06:33 and 07:52), and between the jumps it also drifted slowly, below one pixel per frame (about 75 pixels between 02:58 and 03:06). Giving each still stretch one alignment therefore removes the jitter but misaligns the drifting stretches by up to about 85 pixels; that was tried and dropped. A smoother copy would need the motion between frames to be chained and tied to the reference frame. It is not needed unless the comparison with the manual counts (ODK-73) shows errors caused by the jitter.
 - After the alignment, the remaining offset to the reference frame around the door and the table is 0 to 11 pixels (for example 2 at 03:00, 4 at 06:00, 11 at 09:50, where the original is off by 146, 303 and 111).
 
+## Compare event times with the manual counts (ODK-73)
+
+For the single-aisle demo, use the two CSV exports from the same recording and
+configuration as the run. See the [demo runbook](../docs/demo-runbook.md) and
+[manual counting rules](../ground-truth/README.md). From the repository root:
+
+```powershell
+python tools/compare_ground_truth.py ground-truth/mockstore_s5_20261202.csv docs/odk-72/entries.csv docs/odk-72/visits.csv
+```
+
+The entry window is inclusive and defaults to ±1 second, the precision of the
+manual times. Use `--tolerance 1.5` to check a wider window. A visit needs a
+positive time overlap. Each event can match once. The script first maximizes
+the number of pairs, then minimizes total entry time error or maximizes total
+visit overlap. Two simultaneous events can match two different rows. Timing
+alone cannot identify which person is which.
+
+Times in the report are seconds from the start of the file. The quick re-entry
+count uses the notes in the manual CSV. Mean dwell includes every visit on each
+side, including unmatched visits.
+Keep new local exports outside the repository.
+
 ## Where the recordings stay
 
 The original and the copy stay in `../data/clips/`, outside every repository. They are never uploaded to a repository, Confluence or cloud storage, and are moved between team members only by cable or USB stick (Written Consent Form, sections 4 and 5).
