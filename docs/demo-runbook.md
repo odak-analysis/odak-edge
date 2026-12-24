@@ -142,3 +142,21 @@ Watch the finished video once from start to end and check that no frame of the m
 ## 9. Repeating the run
 
 The rehearsal can be repeated without resetting anything. Running `setup_demo` again changes nothing. Running `analysis.run` again with the same `--start-time` sends the totals of the same hour again, and the server replaces what it stored, so the dashboard shows the latest run.
+
+## 10. Load the recorded totals without a run
+
+[odk-72-demo-totals.json](odk-72-demo-totals.json) holds the hourly totals of the demo run of [ODK-72](https://hasat.atlassian.net/browse/ODK-72) in the [aggregate data format](https://github.com/odak-analysis/odak-server/blob/main/docs/aggregate-format.md): 02.12.2026, hour 12, 26 entries, 19 visits to `aisle-1` and 137.48 seconds of dwell time. With it a team member can check the dashboard without the recording, a GPU or the database of the reference laptop (ODK-74).
+
+Set up the server and the dashboard (sections 3 and 4). Then, in `odak-edge`, in PowerShell:
+
+```powershell
+$env:ODAK_EDGE_TOKEN = "<the token printed by setup_demo>"
+Invoke-RestMethod -Method Post -Uri http://localhost:8000/api/edge/aggregates -Headers @{ Authorization = "Bearer $env:ODAK_EDGE_TOKEN" } -ContentType "application/json" -InFile docs\odk-72-demo-totals.json | ConvertTo-Json -Compress
+```
+
+The answer is `{"stored":{"entries":1,"aisles":1}}`. The dashboard then shows for 02.12.2026 26 entries, all in hour 12, and 19 visits to `aisle-1` with an average of 7.2 seconds.
+
+- This checks the server and the dashboard, not the edge. It does not replace the run of section 6 in the screen recording.
+- The server replaces what it stored for the same hour. Do not send the file to the reference laptop's server after a newer run.
+- `sent_at` is the time the file was written, not the time of the run.
+- If a later run becomes the demo run, update the file and the numbers in this section.
