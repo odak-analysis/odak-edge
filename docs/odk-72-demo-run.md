@@ -15,8 +15,8 @@ This note records the Sprint 6 demo run on the reference laptop ([ODK-72](https:
 ## Setup
 
 - Server and dashboard by sections 3 and 4 of the runbook, with an empty database. `setup_demo` created the demo store, its accounts and the edge token.
-- Configuration by section 5.2: store `mockstore-s5` (Europe/Istanbul), entrance line `[[1046, 704], [1378, 721]]` with the inside point `[1191, 770]`, aisle `aisle-1` with the polygon of run 2 of ODK-58.
-- The line and the area were taken from run 2. They were not checked again in the setup tool.
+- Configuration by section 5.2: store `mockstore-s5` (Europe/Istanbul), entrance line `[[1046, 704], [1378, 721]]` with the inside point `[1191, 770]`, aisle `aisle-1` with the polygon `[[877, 726], [824, 763], [526, 746], [571, 719], [505, 707], [414, 803], [781, 835], [854, 815], [910, 756], [878, 725]]` (run 2 of ODK-58). Both runs and both event lists used this geometry.
+- Checked after the runs, on 24.12.2026: the `edge.demo.toml` used by the runs was drawn over the stabilized input at second 10 with the setup tool's frame reading and drawing code (`--at-seconds 10` equivalent, without opening the window). The entrance line lies on the door threshold, the inside point on the store side, and the aisle area on the floor in front of the table. The geometry was not changed.
 - The commands of section 6 were run from a script, one after another.
 
 ## Result
@@ -34,7 +34,7 @@ After the second run the server holds, for 02.12.2026 hour 12, 26 entries and 19
 
 Stages that ran: video input, person detection (RTMO-s on the GPU), tracking, entrance counting, aisle dwell, hourly totals sent to the server.
 
-The two event lists are kept outside the repository for the comparison with the manual counts (ODK-73).
+The two event lists, for the comparison with the manual counts (ODK-73): [entry times](odk-72/entries.csv) and [aisle visits](odk-72/visits.csv). Times are seconds from the start of the input.
 
 ## Known limitations
 
