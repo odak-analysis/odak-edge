@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "store_id": "mockstore-s5",
+  "sent_at": "2026-12-24T17:29:31+03:00",
+  "records": [
+    { "date": "2026-12-02", "hour": 12, "entry_count": 26 },
+    {
+      "date": "2026-12-02",
+      "hour": 12,
+      "aisle_id": "aisle-1",
+      "visit_count": 19,
+      "total_dwell_seconds": 137.48
+    }
+  ]
+}
